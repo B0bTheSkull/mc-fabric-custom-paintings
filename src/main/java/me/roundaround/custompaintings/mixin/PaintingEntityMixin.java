@@ -4,16 +4,16 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingEntityExtensions;
 import me.roundaround.custompaintings.util.CustomId;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.decoration.AbstractDecorationEntity;
-import net.minecraft.entity.decoration.painting.PaintingEntity;
-import net.minecraft.entity.decoration.painting.PaintingVariant;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.storage.ReadView;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.HangingEntity;
+import net.minecraft.world.entity.decoration.painting.Painting;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.storage.ValueInput; // TODO: verify class name - net.minecraft.world.level.storage.ValueInput may have moved
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -23,20 +23,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.UUID;
 
-@Mixin(PaintingEntity.class)
-public abstract class PaintingEntityMixin extends AbstractDecorationEntity implements PaintingEntityExtensions {
+@Mixin(Painting.class)
+public abstract class PaintingEntityMixin extends HangingEntity implements PaintingEntityExtensions {
   @Unique
   private PaintingData data = null;
 
   @Unique
   private UUID editor = null;
 
-  protected PaintingEntityMixin(EntityType<? extends AbstractDecorationEntity> entityType, World world) {
+  protected PaintingEntityMixin(EntityType<? extends HangingEntity> entityType, Level world) {
     super(entityType, world);
   }
 
   @Shadow
-  protected abstract void setVariant(RegistryEntry<PaintingVariant> variant);
+  protected abstract void setVariant(Holder<PaintingVariant> variant);
 
   @Override
   public void custompaintings$setEditor(UUID editor) {
@@ -53,7 +53,7 @@ public abstract class PaintingEntityMixin extends AbstractDecorationEntity imple
     boolean changed = !this.custompaintings$getData().equals(data);
     this.data = data;
     if (changed) {
-      this.updateAttachmentPosition();
+      this.recalculateBoundingBox();
     }
   }
 
@@ -67,41 +67,39 @@ public abstract class PaintingEntityMixin extends AbstractDecorationEntity imple
 
   @Override
   public void custompaintings$setVariant(CustomId id) {
-    this.getEntityWorld()
-        .getRegistryManager()
-        .getOrThrow(RegistryKeys.PAINTING_VARIANT)
-        .streamEntries()
-        .filter((ref) -> ref.matchesId(id.toIdentifier()))
-        .findFirst()
-        .ifPresent(this::setVariant);
+    this.level()
+        .registryAccess()
+        .lookupOrThrow(Registries.PAINTING_VARIANT)
+        .get(net.minecraft.resources.ResourceKey.create(Registries.PAINTING_VARIANT, id.toIdentifier()))
+        .ifPresent((holder) -> this.setVariant(holder));
   }
 
-  @Inject(method = "<init>(Lnet/minecraft/entity/EntityType;Lnet/minecraft/world/World;)V", at = @At("RETURN"))
-  private void afterFirst(EntityType<?> entityType, World world, CallbackInfo ci) {
+  @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V", at = @At("RETURN"))
+  private void afterFirst(EntityType<?> entityType, Level world, CallbackInfo ci) {
     this.data = PaintingData.EMPTY;
   }
 
   @Inject(
-      method = "<init>(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;" +
-               "Lnet/minecraft/util/math/Direction;Lnet/minecraft/registry/entry/RegistryEntry;)V", at = @At("RETURN")
+      method = "<init>(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;" +
+               "Lnet/minecraft/core/Direction;Lnet/minecraft/core/Holder;)V", at = @At("RETURN")
   )
-  private void afterSecond(World world, BlockPos pos, Direction direction, RegistryEntry<?> variant, CallbackInfo ci) {
+  private void afterSecond(Level world, BlockPos pos, Direction direction, Holder<?> variant, CallbackInfo ci) {
     this.data = PaintingData.EMPTY;
   }
 
-  @Inject(method = "<init>(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)V", at = @At("RETURN"))
-  private void afterThird(World world, BlockPos pos, CallbackInfo ci) {
+  @Inject(method = "<init>(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V", at = @At("RETURN"))
+  private void afterThird(Level world, BlockPos pos, CallbackInfo ci) {
     this.data = PaintingData.EMPTY;
   }
 
-  @Inject(method = "readCustomData", at = @At(value = "HEAD"))
-  private void readCustomDataFromNbt(ReadView view, CallbackInfo info) {
+  @Inject(method = "readAdditionalSaveData", at = @At(value = "HEAD"))
+  private void readCustomDataFromNbt(ValueInput view, CallbackInfo info) {
     view.read("PaintingData", PaintingData.CODEC).ifPresent(this::custompaintings$setData);
   }
 
   @ModifyExpressionValue(
       method = "calculateBoundingBox",
-      at = @At(value = "INVOKE", target = "Lnet/minecraft/registry/entry/RegistryEntry;value()Ljava/lang/Object;")
+      at = @At(value = "INVOKE", target = "Lnet/minecraft/core/Holder;value()Ljava/lang/Object;")
   )
   private Object getAltVariant(Object original) {
     PaintingData data = this.custompaintings$getData();

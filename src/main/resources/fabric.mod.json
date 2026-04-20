@@ -1,27 +1,56 @@
 {
   "schemaVersion": 1,
-  "id": "${modId}",
+  "id": "custompaintings",
   "version": "${version}",
   "name": "Custom Paintings",
   "description": "Add your own custom paintings to Minecraft.",
   "authors": [
-    "Roundaround"
+    "Roundaround",
+    "B0bTheSkull"
   ],
   "contact": {
-    "homepage": "https://modrinth.com/mod/custom-paintings-mod",
-    "sources": "https://github.com/Roundaround/mc-fabric-custom-paintings",
-    "issues": "https://github.com/Roundaround/mc-fabric-custom-paintings/issues"
+    "sources": "https://github.com/B0bTheSkull/mc-fabric-custom-paintings",
+    "issues": "https://github.com/B0bTheSkull/mc-fabric-custom-paintings/issues"
   },
   "license": "MIT",
+  "icon": "assets/custompaintings/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "me.roundaround.custompaintings.CustomPaintingsMod"
+    ],
+    "client": [
+      "me.roundaround.custompaintings.client.CustomPaintingsClientMod"
+    ],
+    "server": [
+      "me.roundaround.custompaintings.server.CustomPaintingsServerMod"
+    ],
+    "modmenu": [
+      "me.roundaround.custompaintings.compat.modmenu.ModMenuImpl"
+    ]
+  },
+  "mixins": [
+    "custompaintings.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.2",
+    "fabric-api": "*",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "roundalib": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  },
   "custom": {
     "loom:injected_interfaces": {
-      "net/minecraft/class_10049": [
+      "net/minecraft/client/renderer/entity/state/PaintingEntityRenderState": [
         "me/roundaround/custompaintings/client/render/entity/state/PaintingEntityRenderStateExtensions"
       ],
-      "net/minecraft/class_1534": [
+      "net/minecraft/world/entity/decoration/painting/PaintingEntity": [
         "me/roundaround/custompaintings/entity/decoration/painting/PaintingEntityExtensions"
       ],
-      "net/minecraft/class_3218": [
+      "net/minecraft/server/level/ServerLevel": [
         "me/roundaround/custompaintings/server/world/ServerWorldExtensions"
       ]
     }

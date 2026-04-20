@@ -12,8 +12,7 @@ import me.roundaround.custompaintings.config.CustomPaintingsConfig;
 import me.roundaround.custompaintings.config.CustomPaintingsPerWorldConfig;
 import me.roundaround.custompaintings.entity.decoration.painting.PackData;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
-import me.roundaround.custompaintings.generated.Constants;
-import me.roundaround.custompaintings.mixin.SpriteLoaderAccessor;
+import me.roundaround.custompaintings.mixin.TextureAtlasSpriteAccessor;
 import me.roundaround.custompaintings.registry.CustomPaintingRegistry;
 import me.roundaround.custompaintings.resource.PackIcons;
 import me.roundaround.custompaintings.resource.ResourceUtil;
@@ -21,15 +20,21 @@ import me.roundaround.custompaintings.resource.file.FileUid;
 import me.roundaround.custompaintings.resource.file.Image;
 import me.roundaround.custompaintings.resource.file.Metadata;
 import me.roundaround.custompaintings.resource.legacy.LegacyPackConverter;
-import me.roundaround.custompaintings.roundalib.event.MinecraftClientEvents;
+import me.roundaround.roundalib.event.MinecraftClientEvents;
 import me.roundaround.custompaintings.util.CustomId;
 import me.roundaround.custompaintings.util.StringUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.*;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.util.Atlases;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.SpriteLoader;
+import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.texture.Stitcher;
+import net.minecraft.client.resources.metadata.animation.FrameSize;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 import java.io.IOException;
@@ -41,20 +46,20 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class ClientPaintingRegistry extends CustomPaintingRegistry {
-  public static final Identifier CUSTOM_PAINTING_TEXTURE_ID = Identifier.of(
-      Constants.MOD_ID,
+  public static final Identifier CUSTOM_PAINTING_TEXTURE_ID = Identifier.fromNamespaceAndPath(
+      "custompaintings",
       "textures/atlas/paintings.png"
   );
 
-  private static final Identifier PAINTING_BACK_ID = Identifier.ofVanilla("back");
-  private static final Identifier BACK_TEXTURE_ID = Identifier.ofVanilla("textures/painting/back.png");
-  private static final Identifier EARTH_TEXTURE_ID = Identifier.ofVanilla("textures/painting/earth.png");
+  private static final Identifier PAINTING_BACK_ID = Identifier.withDefaultNamespace("back");
+  private static final Identifier BACK_TEXTURE_ID = Identifier.withDefaultNamespace("textures/painting/back.png");
+  private static final Identifier EARTH_TEXTURE_ID = Identifier.withDefaultNamespace("textures/painting/earth.png");
 
   private static ClientPaintingRegistry instance = null;
 
-  private final MinecraftClient client;
+  private final Minecraft client;
   private final ItemManager itemManager;
-  private final SpriteAtlasTexture atlas;
+  private final TextureAtlas atlas;
   private final HashSet<CustomId> spriteIds = new HashSet<>();
   private final HashMap<CustomId, Image> cachedImages = new HashMap<>();
   private final HashSet<CustomId> neededImages = new HashSet<>();
@@ -71,11 +76,11 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
   private int imagesReceived;
   private int bytesReceived;
 
-  private ClientPaintingRegistry(MinecraftClient client) {
+  private ClientPaintingRegistry(Minecraft client) {
     this.client = client;
     this.itemManager = ItemManager.getInstance();
-    this.atlas = new SpriteAtlasTexture(CUSTOM_PAINTING_TEXTURE_ID);
-    this.client.getTextureManager().registerTexture(this.atlas.getId(), this.atlas);
+    this.atlas = new TextureAtlas(CUSTOM_PAINTING_TEXTURE_ID);
+    this.client.getTextureManager().register(this.atlas.location(), this.atlas);
 
     MinecraftClientEvents.CLOSE.register((c) -> {
       if (c == this.client) {
@@ -86,14 +91,14 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
 
   public static ClientPaintingRegistry getInstance() {
     if (instance == null) {
-      instance = new ClientPaintingRegistry(MinecraftClient.getInstance());
+      instance = new ClientPaintingRegistry(Minecraft.getInstance());
     }
     return instance;
   }
 
   @Override
-  protected DynamicRegistryManager getRegistryManager() {
-    return this.client.world == null ? null : this.client.world.getRegistryManager();
+  protected RegistryAccess getRegistryManager() {
+    return this.client.level == null ? null : this.client.level.registryAccess();
   }
 
   @Override
@@ -108,7 +113,7 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
 
     this.clearUnknownMigrations();
 
-    if (this.client != null && this.client.currentScreen instanceof PacksLoadedListener screen) {
+    if (this.client != null && this.client.screen instanceof PacksLoadedListener screen) {
       screen.onPacksLoaded();
     }
   }
@@ -119,7 +124,7 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
 
     this.packsReceived = false;
     this.cacheDirty = false;
-    this.atlas.clear();
+    this.atlas.clearTextureData();
     this.spriteIds.clear();
     this.neededImages.clear();
     this.cachedImages.clear();
@@ -134,12 +139,12 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
   }
 
   public Identifier getAtlasId() {
-    return this.atlas.getId();
+    return this.atlas.location();
   }
 
-  public Sprite getMissingSprite() {
+  public TextureAtlasSprite getMissingSprite() {
     try {
-      return this.atlas.getSprite(MissingSprite.getMissingSpriteId());
+      return this.atlas.getSprite(MissingTextureAtlasSprite.getLocation());
     } catch (IllegalStateException e) {
       // In single player we will (usually) initialize the atlas before the first
       // render. In multiplayer and potentially in single player on slower PCs
@@ -155,28 +160,31 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
     }
   }
 
-  public Sprite getBackSprite() {
+  public TextureAtlasSprite getBackSprite() {
     return this.atlas.getSprite(PAINTING_BACK_ID);
   }
 
-  public Sprite getSprite(CustomId id) {
+  public TextureAtlasSprite getSprite(CustomId id) {
     if (!this.spriteIds.contains(id)) {
       return this.getMissingSprite();
     }
     return this.atlas.getSprite(id.toIdentifier());
   }
 
-  public Sprite getSprite(PaintingData data) {
+  public TextureAtlasSprite getSprite(PaintingData data) {
     if (data.isEmpty()) {
       return this.getBackSprite();
     }
     if (data.vanilla()) {
-      ClientWorld world = this.client.world;
+      ClientLevel world = this.client.level;
       if (world == null) {
         return this.getMissingSprite();
       }
 
-      return this.client.getAtlasManager().getAtlasTexture(Atlases.PAINTINGS).getSprite(data.id().toIdentifier());
+      // TODO: verify Atlases.PAINTINGS equivalent in 26.1.2 - Mojang equivalent may be Sheets.PAINTING_SHEET
+      net.minecraft.client.renderer.texture.TextureAtlas paintingAtlas =
+          (net.minecraft.client.renderer.texture.TextureAtlas) this.client.getTextureManager().getTexture(net.minecraft.client.renderer.Sheets.PAINTINGS_SHEET);
+      return paintingAtlas.getSprite(data.id().toIdentifier());
     }
     return this.getSprite(data.id());
   }
@@ -221,7 +229,7 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
   }
 
   private void checkAndPromptForLegacyPacks() {
-    if (!this.client.isInSingleplayer() || CustomPaintingsConfig.getInstance().silenceAllConvertPrompts.getValue() ||
+    if (!this.client.hasSingleplayerServer() || CustomPaintingsConfig.getInstance().silenceAllConvertPrompts.getValue() ||
         CustomPaintingsPerWorldConfig.getInstance().silenceConvertPrompt.getValue()) {
       return;
     }
@@ -284,7 +292,7 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
       return;
     }
 
-    CompletableFuture.supplyAsync(() -> this.readCache(serverId), Util.getIoWorkerExecutor())
+    CompletableFuture.supplyAsync(() -> this.readCache(serverId), Util.ioPool())
         .thenAcceptAsync(this::postCacheRead, this.client);
   }
 
@@ -338,14 +346,14 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
     }
 
     CustomPaintingsMod.LOGGER.info("Expecting {} painting image(s) from server", expectedIds.size());
-    this.waitingForImagesTimer = Util.getMeasuringTimeMs();
+    this.waitingForImagesTimer = Util.getMillis();
 
     this.neededImages.clear();
     this.neededImages.addAll(expectedIds);
     this.imagesExpected = imageCount;
     this.bytesExpected = byteCount;
 
-    if (this.client.player != null && !this.client.isInSingleplayer()) {
+    if (this.client.player != null && !this.client.hasSingleplayerServer()) {
       DownloadProgressToast.add(this.client.getToastManager(), this.imagesExpected, this.bytesExpected);
     }
 
@@ -426,7 +434,7 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
     this.cacheNewImages();
     CustomPaintingsMod.LOGGER.info(
         "Painting images downloaded and sprite atlas refreshed in {}",
-        StringUtil.formatDuration(Util.getMeasuringTimeMs() - this.waitingForImagesTimer)
+        StringUtil.formatDuration(Util.getMillis() - this.waitingForImagesTimer)
     );
 
     this.imagesExpected = 0;
@@ -440,7 +448,7 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
 
     List<SpriteContents> sprites = new ArrayList<>();
 
-    sprites.add(MissingSprite.createSpriteContents());
+    sprites.add(MissingTextureAtlasSprite.create()); // TODO: verify method name for creating missing sprite contents in 26.1.2
     sprites.add(BasicTextureSprite.fetch(this.client, PAINTING_BACK_ID, BACK_TEXTURE_ID));
     sprites.add(VanillaIconSprite.create(this.client, PackIcons.MINECRAFT_ICON_ID.toIdentifier(), "vanilla"));
     sprites.add(BasicTextureSprite.fetch(
@@ -452,26 +460,52 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
     this.paintings.values().forEach((painting) -> this.getSpriteContents(painting).ifPresent(sprites::add));
     this.packsMap.keySet().forEach((packId) -> this.getSpriteContents(packId).ifPresent(sprites::add));
 
-    this.atlas.upload(((SpriteLoaderAccessor) SpriteLoader.fromAtlas(this.atlas)).invokeStitch(
-        sprites,
-        0,
-        Util.getMainWorkerExecutor()
-    ));
+    this.atlas.upload(this.stitchSprites(sprites));
     this.spriteIds.clear();
-    this.spriteIds.addAll(sprites.stream().map(SpriteContents::getId).map(CustomId::from).toList());
+    this.spriteIds.addAll(sprites.stream().map(SpriteContents::name).map(CustomId::from).toList());
 
-    long start = Util.getMeasuringTimeMs();
+    long start = Util.getMillis();
     this.itemManager.build(this.paintings.values(), this.images::get);
     CustomPaintingsMod.LOGGER.info(
         "Item manager build took {}",
-        StringUtil.formatDuration(Util.getMeasuringTimeMs() - start)
+        StringUtil.formatDuration(Util.getMillis() - start)
     );
 
     this.atlasInitialized = true;
 
-    if (this.client.currentScreen instanceof PacksLoadedListener screen) {
+    if (this.client.screen instanceof PacksLoadedListener screen) {
       screen.onPackTexturesInitialized();
     }
+  }
+
+  private SpriteLoader.Preparations stitchSprites(List<SpriteContents> sprites) {
+    int mipLevel = 0;
+    int maxSize = this.atlas.maxSupportedTextureSize();
+    Stitcher<SpriteContents> stitcher = new Stitcher<>(maxSize, maxSize, mipLevel, 0);
+    for (SpriteContents contents : sprites) {
+      stitcher.registerSprite(contents);
+    }
+    stitcher.stitch();
+
+    int atlasWidth = stitcher.getWidth();
+    int atlasHeight = stitcher.getHeight();
+    Map<Identifier, TextureAtlasSprite> regions = new HashMap<>();
+    TextureAtlasSprite[] missingHolder = {null};
+
+    stitcher.gatherSprites((contents, x, y, padding) -> {
+      TextureAtlasSprite sprite = TextureAtlasSpriteAccessor.invokeNew(
+          this.atlas.location(), contents, atlasWidth, atlasHeight, x, y, mipLevel);
+      regions.put(contents.name(), sprite);
+      if (MissingTextureAtlasSprite.getLocation().equals(contents.name())) {
+        missingHolder[0] = sprite;
+      }
+    });
+
+    TextureAtlasSprite missing = missingHolder[0] != null
+        ? missingHolder[0]
+        : this.atlas.missingSprite();
+    return new SpriteLoader.Preparations(atlasWidth, atlasHeight, mipLevel, missing, regions,
+        CompletableFuture.completedFuture(null));
   }
 
   private void copyInCachedImageData(Set<CustomId> invalidatedIds) {
@@ -508,7 +542,7 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
             CustomPaintingsMod.LOGGER.warn("Failed to write images and metadata to cache.");
             return false;
           }
-        }, Util.getIoWorkerExecutor()
+        }, Util.ioPool()
     ).thenAcceptAsync(
         (succeeded) -> {
           if (succeeded) {
@@ -548,13 +582,13 @@ public class ClientPaintingRegistry extends CustomPaintingRegistry {
     NativeImage nativeImage = image.toNativeImage();
     return Optional.of(new SpriteContents(
         id.toIdentifier(),
-        new SpriteDimensions(image.width(), image.height()),
+        new FrameSize(image.width(), image.height()),
         nativeImage
     ));
   }
 
   @SuppressWarnings("BooleanMethodIsAlwaysInverted")
   private boolean usingCache() {
-    return CustomPaintingsConfig.getInstance().cacheImages.getValue() && !this.client.isInSingleplayer();
+    return CustomPaintingsConfig.getInstance().cacheImages.getValue() && !this.client.hasSingleplayerServer();
   }
 }

@@ -32,16 +32,15 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import me.roundaround.custompaintings.CustomPaintingsMod;
 import me.roundaround.custompaintings.config.CustomPaintingsConfig;
-import me.roundaround.custompaintings.generated.Constants;
 import me.roundaround.custompaintings.resource.file.Image;
-import me.roundaround.custompaintings.roundalib.util.PathAccessor;
+import me.roundaround.roundalib.util.PathAccessor;
 import me.roundaround.custompaintings.util.CustomId;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtSizeTracker;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.util.Util;
-import net.minecraft.util.Uuids;
+import net.minecraft.core.UUIDUtil;
 
 public class CacheManager {
   private static CacheManager instance = null;
@@ -68,14 +67,14 @@ public class CacheManager {
               return;
             }
 
-            NbtCompound nbt = NbtIo.readCompressed(dataFile, NbtSizeTracker.ofUnlimitedBytes());
+            CompoundTag nbt = NbtIo.readCompressed(dataFile, NbtAccounter.unlimitedHeap());
             CacheData data = CacheData.fromNbt(nbt);
 
             trimExpired(data);
           } catch (Exception ignored) {
             // TODO: Handle exception
           }
-        }, Util.getIoWorkerExecutor());
+        }, Util.ioPool());
   }
 
   public CacheRead loadFromFile(UUID serverId, HashSet<CustomId> requestedImageIds) {
@@ -87,9 +86,9 @@ public class CacheManager {
       return null;
     }
 
-    NbtCompound nbt;
+    CompoundTag nbt;
     try {
-      nbt = NbtIo.readCompressed(dataFile, NbtSizeTracker.ofUnlimitedBytes());
+      nbt = NbtIo.readCompressed(dataFile, NbtAccounter.unlimitedHeap());
     } catch (IOException e) {
       CustomPaintingsMod.LOGGER.warn("Failed to load cache data");
       return null;
@@ -100,7 +99,7 @@ public class CacheManager {
       return null;
     }
 
-    final long expired = Util.getEpochTimeMs() - getTtlMs();
+    final long expired = Util.getMillis() - getTtlMs();
     ServerCacheData server = data.byServer().get(this.serverId);
 
     if (server.lastAccess() <= expired) {
@@ -145,7 +144,7 @@ public class CacheManager {
       return;
     }
 
-    final long now = Util.getEpochTimeMs();
+    final long now = Util.getMillis();
 
     Path cacheDir = getCacheDir();
     if (Files.notExists(cacheDir)) {
@@ -173,15 +172,15 @@ public class CacheManager {
       }
     });
 
-    NbtCompound nbt;
+    CompoundTag nbt;
     if (Files.notExists(dataFile)) {
-      nbt = new NbtCompound();
+      nbt = new CompoundTag();
     } else {
       try {
-        nbt = NbtIo.readCompressed(dataFile, NbtSizeTracker.ofUnlimitedBytes());
+        nbt = NbtIo.readCompressed(dataFile, NbtAccounter.unlimitedHeap());
       } catch (IOException e) {
         CustomPaintingsMod.LOGGER.warn("Failed to read existing cache data before writing");
-        nbt = new NbtCompound();
+        nbt = new CompoundTag();
       }
     }
 
@@ -197,7 +196,7 @@ public class CacheManager {
 
     NbtIo.writeCompressed(data.toNbt(), dataFile);
 
-    CompletableFuture.runAsync(() -> trimExpired(data), Util.getIoWorkerExecutor());
+    CompletableFuture.runAsync(() -> trimExpired(data), Util.ioPool());
   }
 
   public @NotNull CacheStats clear() {
@@ -234,9 +233,9 @@ public class CacheManager {
       return new CacheStats(0, 0, 0, 0);
     }
 
-    NbtCompound nbt;
+    CompoundTag nbt;
     try {
-      nbt = NbtIo.readCompressed(dataFile, NbtSizeTracker.ofUnlimitedBytes());
+      nbt = NbtIo.readCompressed(dataFile, NbtAccounter.unlimitedHeap());
     } catch (IOException e) {
       CustomPaintingsMod.LOGGER.warn("Exception raised while reading cache stats:", e);
       throw new RuntimeException(e);
@@ -274,7 +273,7 @@ public class CacheManager {
   }
 
   private static Path getCacheDir() {
-    return PathAccessor.getInstance().getGameDir().resolve("data").resolve(Constants.MOD_ID).resolve("cache");
+    return PathAccessor.getInstance().getGameDir().resolve("data").resolve("custompaintings").resolve("cache");
   }
 
   private static Path getDataFile(Path cacheDir) {
@@ -311,7 +310,7 @@ public class CacheManager {
       UUID serverId,
       String combinedHash,
       Map<CustomId, String> touchedImages) {
-    final long now = Util.getEpochTimeMs();
+    final long now = Util.getMillis();
 
     ServerCacheData server = getAndIfPresentOrCompute(
         data.byServer(),
@@ -359,7 +358,7 @@ public class CacheManager {
 
   private static void trimExpired(CacheData data) {
     Path cacheDir = getCacheDir();
-    final long now = Util.getEpochTimeMs();
+    final long now = Util.getMillis();
     final long ttl = getTtlMs();
     final long expired = now - ttl;
 
@@ -472,7 +471,7 @@ public class CacheManager {
     public static final String NBT_BY_HASH = "ByHash";
     public static Codec<CacheData> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
         Codec.INT.fieldOf(NBT_VERSION).forGetter(CacheData::version),
-        Codec.unboundedMap(Uuids.STRING_CODEC, ServerCacheData.CODEC)
+        Codec.unboundedMap(UUIDUtil.STRING_CODEC, ServerCacheData.CODEC)
             .xmap(HashMap::new, Function.identity())
             .fieldOf(NBT_BY_SERVER)
             .forGetter(CacheData::byServer),
@@ -482,12 +481,12 @@ public class CacheManager {
             .forGetter(CacheData::byHash))
         .apply(instance, CacheData::new));
 
-    public static CacheData fromNbt(NbtCompound nbt) {
+    public static CacheData fromNbt(CompoundTag nbt) {
       return CODEC.parse(NbtOps.INSTANCE, nbt).getPartialOrThrow();
     }
 
-    public NbtCompound toNbt() {
-      return (NbtCompound) CODEC.encodeStart(NbtOps.INSTANCE, this).getOrThrow();
+    public CompoundTag toNbt() {
+      return (CompoundTag) CODEC.encodeStart(NbtOps.INSTANCE, this).getOrThrow();
     }
   }
 
@@ -495,7 +494,7 @@ public class CacheManager {
     public static final String NBT_ID = "Id";
     public static final String NBT_LAST_ACCESS = "LastAccess";
     public static final Codec<HashCacheData> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
-        Uuids.INT_STREAM_CODEC.fieldOf(
+        UUIDUtil.CODEC.fieldOf(
             NBT_ID).forGetter(HashCacheData::serverId),
         Codec.LONG.fieldOf(NBT_LAST_ACCESS).forGetter(HashCacheData::lastAccess)).apply(instance, HashCacheData::new));
 
@@ -543,7 +542,7 @@ public class CacheManager {
     public static final String NBT_PACKS = "Packs";
     public static final String NBT_LAST_ACCESS = "LastAccess";
     public static final Codec<ServerCacheData> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
-        Uuids.INT_STREAM_CODEC.fieldOf(NBT_ID).forGetter(ServerCacheData::serverId),
+        UUIDUtil.CODEC.fieldOf(NBT_ID).forGetter(ServerCacheData::serverId),
         Codec.STRING.fieldOf(NBT_COMBINED_HASH).forGetter(ServerCacheData::combinedHash),
         Codec.list(PackCacheData.CODEC)
             .xmap(ArrayList::new, Function.identity())

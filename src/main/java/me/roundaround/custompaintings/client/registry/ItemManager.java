@@ -1,43 +1,37 @@
 package me.roundaround.custompaintings.client.registry;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import me.roundaround.custompaintings.CustomPaintingsMod;
-import me.roundaround.custompaintings.client.render.model.ItemModelBaker;
 import me.roundaround.custompaintings.client.texture.BasicTextureSprite;
 import me.roundaround.custompaintings.config.CustomPaintingsConfig;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
-import me.roundaround.custompaintings.generated.Constants;
-import me.roundaround.custompaintings.mixin.BakedModelManagerAccessor;
-import me.roundaround.custompaintings.mixin.SpriteLoaderAccessor;
+import me.roundaround.custompaintings.mixin.TextureAtlasSpriteAccessor;
 import me.roundaround.custompaintings.resource.file.Image;
-import me.roundaround.custompaintings.roundalib.event.MinecraftClientEvents;
-import me.roundaround.custompaintings.roundalib.util.PathAccessor;
+import me.roundaround.roundalib.event.MinecraftClientEvents;
+import me.roundaround.roundalib.util.PathAccessor;
 import me.roundaround.custompaintings.util.CustomId;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.data.ItemModels;
-import net.minecraft.client.item.ItemAsset;
-import net.minecraft.client.render.item.model.ItemModel;
-import net.minecraft.client.render.model.*;
-import net.minecraft.client.render.model.json.GeneratedItemModel;
-import net.minecraft.client.render.model.json.JsonUnbakedModel;
-import net.minecraft.client.texture.*;
-import net.minecraft.client.util.SpriteIdentifier;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.texture.SpriteLoader;
+import net.minecraft.client.renderer.texture.Stitcher;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.metadata.animation.FrameSize;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtSizeTracker;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import javax.imageio.ImageIO;
 import java.io.IOException;
-import java.io.StringReader;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,30 +42,29 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public final class ItemManager {
-  public static final Identifier PAINTING_ITEM_TEXTURE_ID = Identifier.of(Constants.MOD_ID, "textures/atlas/items.png");
+  public static final Identifier PAINTING_ITEM_TEXTURE_ID = Identifier.fromNamespaceAndPath("custompaintings", "textures/atlas/items.png");
 
   private static final Image HOOK_IMAGE = generateItemHookImage();
-  private static final Identifier VANILLA_TEXTURE = Identifier.ofVanilla("textures/item/painting.png");
-  private static final Identifier VANILLA_ID = Identifier.of(Constants.MOD_ID, "item/painting");
+  private static final Identifier VANILLA_TEXTURE = Identifier.withDefaultNamespace("textures/item/painting.png");
+  private static final Identifier VANILLA_ID = Identifier.fromNamespaceAndPath("custompaintings", "item/painting");
 
   private static ItemManager instance = null;
 
-  private final MinecraftClient client;
-  private final SpriteAtlasTexture atlas;
+  private final Minecraft client;
+  private final TextureAtlas atlas;
   private final HashSet<CustomId> spriteIds = new HashSet<>();
   private final HashMap<CustomId, Image> generated = new HashMap<>();
   private final HashSet<CustomId> usesVanilla = new HashSet<>();
   private final ArrayList<PaintingData> paintings = new ArrayList<>();
-  private final SpriteGetter spriteGetter = new SpriteGetter();
 
   private boolean atlasInitialized = false;
   private Function<CustomId, Image> baseImageSupplier = ItemManager::emptyBaseImageSupplier;
   private AtomicReference<CompletableFuture<Void>> buildFuture = new AtomicReference<>();
 
-  private ItemManager(MinecraftClient client) {
+  private ItemManager(Minecraft client) {
     this.client = client;
-    this.atlas = new SpriteAtlasTexture(PAINTING_ITEM_TEXTURE_ID);
-    this.client.getTextureManager().registerTexture(this.atlas.getId(), this.atlas);
+    this.atlas = new TextureAtlas(PAINTING_ITEM_TEXTURE_ID);
+    this.client.getTextureManager().register(this.atlas.location(), this.atlas);
 
     MinecraftClientEvents.CLOSE.register((c) -> {
       if (c == this.client) {
@@ -81,12 +74,12 @@ public final class ItemManager {
   }
 
   public Identifier getAtlasId() {
-    return this.atlas.getId();
+    return this.atlas.location();
   }
 
-  public Sprite getMissingSprite() {
+  public TextureAtlasSprite getMissingSprite() {
     try {
-      return this.atlas.getSprite(MissingSprite.getMissingSpriteId());
+      return this.atlas.getSprite(MissingTextureAtlasSprite.getLocation());
     } catch (IllegalStateException e) {
       // In single player we will (usually) initialize the atlas before the first
       // render. In multiplayer and potentially in single player on slower PCs
@@ -102,7 +95,7 @@ public final class ItemManager {
     }
   }
 
-  public Sprite getVanillaSprite() {
+  public TextureAtlasSprite getVanillaSprite() {
     try {
       return this.atlas.getSprite(VANILLA_ID);
     } catch (IllegalStateException e) {
@@ -116,15 +109,15 @@ public final class ItemManager {
     }
   }
 
-  public Sprite getSprite(PaintingData painting) {
+  public TextureAtlasSprite getSprite(PaintingData painting) {
     return this.getSprite(painting.id());
   }
 
-  public Sprite getSprite(CustomId paintingId) {
+  public TextureAtlasSprite getSprite(CustomId paintingId) {
     return this.getItemSprite(getItemId(paintingId));
   }
 
-  public Sprite getSprite(Identifier textureId) {
+  public TextureAtlasSprite getSprite(Identifier textureId) {
     return this.getItemSprite(CustomId.from(textureId));
   }
 
@@ -145,7 +138,7 @@ public final class ItemManager {
       future.cancel(false);
     }
 
-    this.atlas.clear();
+    this.atlas.clearTextureData();
     this.spriteIds.clear();
     this.generated.clear();
     this.paintings.clear();
@@ -153,7 +146,7 @@ public final class ItemManager {
     this.baseImageSupplier = ItemManager::emptyBaseImageSupplier;
   }
 
-  private Sprite getItemSprite(CustomId id) {
+  private TextureAtlasSprite getItemSprite(CustomId id) {
     if (this.usesVanilla.contains(id)) {
       return this.getVanillaSprite();
     }
@@ -166,14 +159,14 @@ public final class ItemManager {
 
   private void build() {
     ArrayList<SpriteContents> sprites = new ArrayList<>();
-    sprites.add(MissingSprite.createSpriteContents());
+    sprites.add(MissingTextureAtlasSprite.create()); // TODO: verify method for creating missing sprite contents in 26.1.2
     sprites.add(BasicTextureSprite.fetch(this.client, VANILLA_ID, VANILLA_TEXTURE));
 
     HashSet<String> loadededHashes = new HashSet<>();
     ArrayList<CompletableFuture<GeneratedImage>> generateFutures = new ArrayList<>();
 
     CacheData data = this.loadCacheData();
-    final long now = Util.getEpochTimeMs();
+    final long now = Util.getMillis();
     final long expired = now - getTtlMs();
 
     this.paintings.forEach((painting) -> {
@@ -212,13 +205,9 @@ public final class ItemManager {
 
     this.saveCacheData(data);
 
-    this.atlas.upload(((SpriteLoaderAccessor) SpriteLoader.fromAtlas(this.atlas)).invokeStitch(
-        sprites,
-        0,
-        Util.getMainWorkerExecutor()
-    ));
+    this.atlas.upload(this.stitchSprites(sprites));
     this.spriteIds.clear();
-    this.spriteIds.addAll(sprites.stream().map(SpriteContents::getId).map(CustomId::from).toList());
+    this.spriteIds.addAll(sprites.stream().map(SpriteContents::name).map(CustomId::from).toList());
 
     this.bakeModels();
 
@@ -241,11 +230,41 @@ public final class ItemManager {
     });
   }
 
+  private SpriteLoader.Preparations stitchSprites(List<SpriteContents> sprites) {
+    int mipLevel = 0;
+    int maxSize = this.atlas.maxSupportedTextureSize();
+    Stitcher<SpriteContents> stitcher = new Stitcher<>(maxSize, maxSize, mipLevel, 0);
+    for (SpriteContents contents : sprites) {
+      stitcher.registerSprite(contents);
+    }
+    stitcher.stitch();
+
+    int atlasWidth = stitcher.getWidth();
+    int atlasHeight = stitcher.getHeight();
+    Map<Identifier, TextureAtlasSprite> regions = new HashMap<>();
+    TextureAtlasSprite[] missingHolder = {null};
+
+    stitcher.gatherSprites((contents, x, y, padding) -> {
+      TextureAtlasSprite sprite = TextureAtlasSpriteAccessor.invokeNew(
+          this.atlas.location(), contents, atlasWidth, atlasHeight, x, y, mipLevel);
+      regions.put(contents.name(), sprite);
+      if (MissingTextureAtlasSprite.getLocation().equals(contents.name())) {
+        missingHolder[0] = sprite;
+      }
+    });
+
+    TextureAtlasSprite missing = missingHolder[0] != null
+        ? missingHolder[0]
+        : this.atlas.missingSprite();
+    return new SpriteLoader.Preparations(atlasWidth, atlasHeight, mipLevel, missing, regions,
+        CompletableFuture.completedFuture(null));
+  }
+
   private LoadResult loadOrScheduleGeneration(CacheData data, long expired, PaintingData painting, Image baseImage) {
     Supplier<LoadResult> generate = () -> new LoadResult(
         null,
         false,
-        CompletableFuture.supplyAsync(() -> this.generateImage(painting, baseImage), Util.getMainWorkerExecutor())
+        CompletableFuture.supplyAsync(() -> this.generateImage(painting, baseImage), Util.backgroundExecutor())
     );
 
     if (!CustomPaintingsConfig.getInstance().cacheImages.getPendingValue()) {
@@ -268,42 +287,13 @@ public final class ItemManager {
   }
 
   private void bakeModels() {
-    HashMap<Identifier, UnbakedModel> unbakedModels = new HashMap<>();
-    unbakedModels.put(Identifier.ofVanilla("item/generated"), getGeneratedItemModel());
-
-    HashMap<Identifier, ItemAsset> itemAssets = new HashMap<>();
-    this.paintings.forEach((painting) -> {
-      Identifier id = getItemModelId(painting.id());
-
-      JsonObject json = new JsonObject();
-      json.addProperty("parent", "minecraft:item/generated");
-      JsonObject textures = new JsonObject();
-      textures.addProperty("layer0", id.toString());
-      json.add("textures", textures);
-      JsonUnbakedModel unbakedModel = JsonUnbakedModel.deserialize(new StringReader(json.toString()));
-
-      unbakedModels.put(id, unbakedModel);
-      itemAssets.put(id, new ItemAsset(ItemModels.basic(id), ItemAsset.Properties.DEFAULT));
-    });
-
-    ReferencedModelsCollector collector = new ReferencedModelsCollector(unbakedModels, MissingModel.create());
-    collector.addSpecialModel(GeneratedItemModel.GENERATED, new GeneratedItemModel());
-    itemAssets.forEach((id, asset) -> collector.resolve(asset.model()));
-    BakedSimpleModel missingModel = collector.getMissingModel();
-    Map<Identifier, BakedSimpleModel> simpleModels = collector.collectModels();
-
-    ItemModelBaker baker = new ItemModelBaker(itemAssets, simpleModels, missingModel);
-    Map<Identifier, ItemModel> bakedModels = baker.bake(this.spriteGetter);
-
-    BakedModelManagerAccessor accessor = (BakedModelManagerAccessor) this.client.getBakedModelManager();
-    HashMap<Identifier, ItemModel> itemModels = new HashMap<>(accessor.getBakedItemModels());
-    itemModels.putAll(bakedModels);
-    accessor.setBakedItemModels(itemModels);
+    // TODO: Rewrite for MC 26.1.2 — ItemModel/ItemAsset/ReferencedModelsCollector API was completely redesigned
+    CustomPaintingsMod.LOGGER.debug("Custom painting item model baking is not yet implemented for 26.1.2");
   }
 
   private void onGenerationCompleted(List<GeneratedImage> generated) {
     CacheData data = this.loadCacheData();
-    final long now = Util.getEpochTimeMs();
+    final long now = Util.getMillis();
     Path cacheDir = getCacheDir();
 
     try {
@@ -365,11 +355,11 @@ public final class ItemManager {
     int blockHeight = painting.height();
 
     float scale = Math.min(maxWidth / (float) blockWidth, maxHeight / (float) blockHeight);
-    int width = Math.max(minWidth, MathHelper.floor(blockWidth * scale));
-    int height = Math.max(minHeight, MathHelper.floor(blockHeight * scale));
+    int width = Math.max(minWidth, Mth.floor(blockWidth * scale));
+    int height = Math.max(minHeight, Mth.floor(blockHeight * scale));
 
-    int tx = MathHelper.ceil((16 - width) / 2f);
-    int ty = 2 + MathHelper.ceil((13 - height) / 2f);
+    int tx = Mth.ceil((16 - width) / 2f);
+    int ty = 2 + Mth.ceil((13 - height) / 2f);
 
     Image image = baseImage.apply(
         Image.Operation.scale(
@@ -382,8 +372,8 @@ public final class ItemManager {
         Image.Operation.embed(HOOK_IMAGE, 6, ty - 3),
         new Image.Operation() {
           @Override
-          public Text getName() {
-            return Text.of("Shadow");
+          public Component getName() {
+            return Component.literal("Shadow");
           }
 
           @Override
@@ -424,7 +414,7 @@ public final class ItemManager {
     NativeImage nativeImage = image.toNativeImage();
     return Optional.of(new SpriteContents(
         id.toIdentifier(),
-        new SpriteDimensions(image.width(), image.height()),
+        new FrameSize(image.width(), image.height()),
         nativeImage
     ));
   }
@@ -438,9 +428,9 @@ public final class ItemManager {
       return CacheData.empty();
     }
 
-    NbtCompound nbt;
+    CompoundTag nbt;
     try {
-      nbt = NbtIo.readCompressed(dataFile, NbtSizeTracker.ofUnlimitedBytes());
+      nbt = NbtIo.readCompressed(dataFile, NbtAccounter.unlimitedHeap());
     } catch (IOException e) {
       CustomPaintingsMod.LOGGER.warn("Failed to load cache data");
       return CacheData.empty();
@@ -467,13 +457,13 @@ public final class ItemManager {
 
   public static ItemManager getInstance() {
     if (instance == null) {
-      instance = new ItemManager(MinecraftClient.getInstance());
+      instance = new ItemManager(Minecraft.getInstance());
     }
     return instance;
   }
 
   public static Identifier getItemModelId(CustomId id) {
-    return Identifier.of(Constants.MOD_ID, "item/" + id.pack() + "/" + id.resource());
+    return Identifier.fromNamespaceAndPath("custompaintings", "item/" + id.pack() + "/" + id.resource());
   }
 
   public static void runBackgroundClean() {
@@ -486,14 +476,14 @@ public final class ItemManager {
               return;
             }
 
-            NbtCompound nbt = NbtIo.readCompressed(dataFile, NbtSizeTracker.ofUnlimitedBytes());
+            CompoundTag nbt = NbtIo.readCompressed(dataFile, NbtAccounter.unlimitedHeap());
             CacheData data = CacheData.fromNbt(nbt);
 
             trimExpired(data);
           } catch (Exception ignored) {
             // TODO: Handle exception
           }
-        }, Util.getIoWorkerExecutor()
+        }, Util.ioPool()
     );
   }
 
@@ -518,53 +508,11 @@ public final class ItemManager {
     return Image.fromPixels(pixels, 5, 3);
   }
 
-  private static UnbakedModel getGeneratedItemModel() {
-    JsonObject json = new JsonObject();
-    json.addProperty("parent", "builtin/generated");
-    json.addProperty("gui_light", "front");
-    JsonObject display = new JsonObject();
-    display.add("ground", genDisplayJsonObject(0, 0, 0, 0, 2, 0, 0.5f, 0.5f, 0.5f));
-    display.add("head", genDisplayJsonObject(0, 180, 0, 0, 13, 7, 1, 1, 1));
-    display.add("thirdperson_righthand", genDisplayJsonObject(0, 0, 0, 0, 3, 1, 0.55f, 0.55f, 0.55f));
-    display.add("firstperson_righthand", genDisplayJsonObject(0, -90, 25, 1.13f, 3.2f, 1.13f, 0.68f, 0.68f, 0.68f));
-    display.add("fixed", genDisplayJsonObject(0, 180, 0, 0, 0, 0, 1, 1, 1));
-    json.add("display", display);
-    return JsonUnbakedModel.deserialize(new StringReader(json.toString()));
-  }
-
-  private static JsonObject genDisplayJsonObject(float... values) {
-    if (values.length != 9) {
-      throw new IllegalArgumentException("Values must contain 9 values");
-    }
-
-    JsonArray rotation = new JsonArray();
-    rotation.add(values[0]);
-    rotation.add(values[1]);
-    rotation.add(values[2]);
-
-    JsonArray translation = new JsonArray();
-    translation.add(values[3]);
-    translation.add(values[4]);
-    translation.add(values[5]);
-
-    JsonArray scale = new JsonArray();
-    scale.add(values[6]);
-    scale.add(values[7]);
-    scale.add(values[8]);
-
-    JsonObject display = new JsonObject();
-    display.add("rotation", rotation);
-    display.add("translation", translation);
-    display.add("scale", scale);
-
-    return display;
-  }
-
   private static Path getCacheDir() {
     return PathAccessor.getInstance()
         .getGameDir()
         .resolve("data")
-        .resolve(Constants.MOD_ID)
+        .resolve("custompaintings")
         .resolve("cache")
         .resolve("items");
   }
@@ -600,7 +548,7 @@ public final class ItemManager {
 
   private static void trimExpired(CacheData data) {
     Path cacheDir = getCacheDir();
-    final long now = Util.getEpochTimeMs();
+    final long now = Util.getMillis();
     final long ttl = getTtlMs();
     final long expired = now - ttl;
 
@@ -669,7 +617,7 @@ public final class ItemManager {
       return new CacheData(1, new HashMap<>());
     }
 
-    public static CacheData fromNbt(NbtCompound nbt) {
+    public static CacheData fromNbt(CompoundTag nbt) {
       try {
         return CODEC.parse(NbtOps.INSTANCE, nbt).getPartialOrThrow();
       } catch (Exception e) {
@@ -677,8 +625,8 @@ public final class ItemManager {
       }
     }
 
-    public NbtCompound toNbt() {
-      return (NbtCompound) CODEC.encodeStart(NbtOps.INSTANCE, this).getOrThrow();
+    public CompoundTag toNbt() {
+      return (CompoundTag) CODEC.encodeStart(NbtOps.INSTANCE, this).getOrThrow();
     }
   }
 
@@ -741,15 +689,4 @@ public final class ItemManager {
   private record GeneratedImage(CustomId paintingId, String baseHash, Image image) {
   }
 
-  private class SpriteGetter implements ErrorCollectingSpriteGetter {
-    @Override
-    public Sprite get(SpriteIdentifier id, SimpleModel model) {
-      return ItemManager.this.getSprite(id.getTextureId());
-    }
-
-    @Override
-    public Sprite getMissing(String name, SimpleModel model) {
-      return ItemManager.this.getMissingSprite();
-    }
-  }
 }

@@ -1,7 +1,7 @@
 package me.roundaround.custompaintings.client.render.entity.state;
 
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
@@ -14,11 +14,11 @@ public interface PaintingEntityRenderStateExtensions {
     throw new UnsupportedOperationException("Unable to call directly from injected interface. Implemented in mixin.");
   }
 
-  default void custompaintings$setLabel(List<Text> lines) {
+  default void custompaintings$setLabel(List<Component> lines) {
     throw new UnsupportedOperationException("Unable to call directly from injected interface. Implemented in mixin.");
   }
 
-  default List<Text> custompaintings$getLabel() {
+  default List<Component> custompaintings$getLabel() {
     throw new UnsupportedOperationException("Unable to call directly from injected interface. Implemented in mixin.");
   }
 }

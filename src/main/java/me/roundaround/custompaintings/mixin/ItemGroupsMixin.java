@@ -10,29 +10,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
 import me.roundaround.custompaintings.server.registry.ServerPaintingRegistry;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.entity.decoration.painting.PaintingVariant;
-import net.minecraft.entity.decoration.painting.PaintingVariants;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
+import net.minecraft.world.entity.decoration.painting.PaintingVariants;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs; // TODO: verify class name - was ItemGroups
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Holder;
 
-@Mixin(ItemGroups.class)
+@Mixin(CreativeModeTabs.class)
 public class ItemGroupsMixin {
-  @Inject(method = "addPaintings", at = @At("RETURN"))
+  @Inject(method = "addPaintings", at = @At("RETURN")) // TODO: verify method name in 26.1.2
   private static void afterAddPaintings(
-      ItemGroup.Entries entries,
-      RegistryWrapper.WrapperLookup registries,
-      RegistryWrapper.Impl<PaintingVariant> registryWrapper,
-      Predicate<RegistryEntry<PaintingVariant>> filter,
-      ItemGroup.StackVisibility stackVisibility,
+      CreativeModeTab.Output entries,
+      HolderLookup.Provider registries,
+      HolderLookup.RegistryLookup<PaintingVariant> registryWrapper,
+      Predicate<Holder<PaintingVariant>> filter,
+      CreativeModeTab.TabVisibility stackVisibility,
       CallbackInfo ci) {
-    RegistryEntry<PaintingVariant> kebab = registryWrapper.getOrThrow(PaintingVariants.KEBAB);
+    Holder<PaintingVariant> kebab = registryWrapper.getOrThrow(PaintingVariants.KEBAB);
     if (!filter.test(kebab)) {
       return;
     }
@@ -49,15 +49,15 @@ public class ItemGroupsMixin {
 
         ItemStack stack = new ItemStack(Items.PAINTING);
 
-        NbtCompound nbt = new NbtCompound();
+        CompoundTag nbt = new CompoundTag();
         nbt.putString(PaintingData.PACK_NBT_KEY, pack.name());
         nbt.putString(PaintingData.PAINTING_NBT_KEY, id);
 
-        stack.apply(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT, (existing) -> {
-          return NbtComponent.of(existing.copyNbt().copyFrom(nbt));
+        stack.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, (existing) -> {
+          return CustomData.of(existing.copyTag().merge(nbt));
         });
 
-        entries.add(stack, stackVisibility);
+        entries.accept(stack, stackVisibility);
       });
     });
   }

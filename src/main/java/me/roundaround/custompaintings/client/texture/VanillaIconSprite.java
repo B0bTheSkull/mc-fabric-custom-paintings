@@ -2,40 +2,43 @@ package me.roundaround.custompaintings.client.texture;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.MissingSprite;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.SpriteContents;
-import net.minecraft.client.texture.SpriteDimensions;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourcePackProfile;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.resources.metadata.animation.FrameSize;
+import net.minecraft.resources.Identifier;
+// TODO: verify Mojang equivalents for ResourcePack/ResourcePackProfile/InputSupplier
+// Yarn: net.minecraft.resource.ResourcePack, ResourcePackProfile, InputSupplier
+// Mojang: net.minecraft.server.packs.PackResources, net.minecraft.server.packs.repository.Pack
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.repository.Pack;
 
 import java.io.InputStream;
 
 @Environment(EnvType.CLIENT)
 public class VanillaIconSprite {
-  public static SpriteContents create(MinecraftClient client, Identifier spriteId, String profileId) {
-    ResourcePackProfile profile = client.getResourcePackManager().getProfile(profileId);
-    if (profile == null) {
-      return MissingSprite.createSpriteContents();
+  public static SpriteContents create(Minecraft client, Identifier spriteId, String profileId) {
+    Pack pack = client.getResourcePackRepository().getPack(profileId);
+    if (pack == null) {
+      return MissingTextureAtlasSprite.create();
     }
 
-    try (ResourcePack resourcePack = profile.createResourcePack()) {
-      InputSupplier<InputStream> inputSupplier = resourcePack.openRoot("pack.png");
+    try (PackResources resourcePack = pack.open()) {
+      // TODO: verify openRoot equivalent - may be getRootResource or similar in Mojang 26.1.2
+      var inputSupplier = resourcePack.getRootResource("pack.png");
       if (inputSupplier == null) {
-        return MissingSprite.createSpriteContents();
+        return MissingTextureAtlasSprite.create();
       }
 
       try (InputStream inputStream = inputSupplier.get()) {
         NativeImage nativeImage = NativeImage.read(inputStream);
         int width = nativeImage.getWidth();
         int height = nativeImage.getHeight();
-        return new SpriteContents(spriteId, new SpriteDimensions(width, height), nativeImage);
+        return new SpriteContents(spriteId, new FrameSize(width, height), nativeImage);
       }
     } catch (Exception e) {
-      return MissingSprite.createSpriteContents();
+      return MissingTextureAtlasSprite.create();
     }
   }
 }

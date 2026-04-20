@@ -4,16 +4,15 @@ import java.util.Objects;
 import java.util.function.Function;
 
 import me.roundaround.custompaintings.resource.file.Image;
-import me.roundaround.custompaintings.roundalib.client.gui.util.IntRect;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
+import me.roundaround.roundalib.client.gui.util.IntRect;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.CommonColors;
 
-public class ImageButtonWidget extends ButtonWidget {
+public class ImageButtonWidget extends Button {
   protected final Function<Image, Identifier> getTextureId;
   protected Image image;
   protected int imageWidth;
@@ -22,22 +21,22 @@ public class ImageButtonWidget extends ButtonWidget {
   protected boolean inBatchUpdate = false;
 
   public ImageButtonWidget(
-      Text message,
-      ButtonWidget.PressAction pressAction,
+      Component message,
+      OnPress pressAction,
       Function<Image, Identifier> getTextureId,
       Image image) {
     this(message, pressAction, getTextureId, image, true);
   }
 
   public ImageButtonWidget(
-      Text message,
-      ButtonWidget.PressAction pressAction,
+      Component message,
+      OnPress pressAction,
       Function<Image, Identifier> getTextureId,
       Image image,
       boolean immediatelyCalculateBounds) {
-    super(0, 0, 0, 0, message, pressAction, DEFAULT_NARRATION_SUPPLIER);
-    if (message != null && !Objects.equals(message, Text.empty())) {
-      this.setTooltip(Tooltip.of(message));
+    super(0, 0, 0, 0, message, pressAction, DEFAULT_NARRATION);
+    if (message != null && !Objects.equals(message, Component.empty())) {
+      this.setTooltip(Tooltip.create(message));
     }
     this.getTextureId = getTextureId;
     this.image = image;
@@ -82,10 +81,9 @@ public class ImageButtonWidget extends ButtonWidget {
     this.calculateBounds();
   }
 
-  @Override
   public void setDimensions(int width, int height) {
-    super.setDimensions(width, height);
-    this.calculateBounds();
+    this.setWidth(width);
+    this.setHeight(height);
   }
 
   public void setImage(Image image) {
@@ -124,27 +122,24 @@ public class ImageButtonWidget extends ButtonWidget {
   }
 
   @Override
-  public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-    this.hovered = this.hovered && this.imageBounds.contains(mouseX, mouseY);
+  protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    this.isHovered = this.isHovered && this.imageBounds.contains(mouseX, mouseY);
 
     context.fill(
         this.imageBounds.left() - 1,
         this.imageBounds.top() - 1,
         this.imageBounds.right() + 1,
         this.imageBounds.bottom() + 1,
-        this.active && (this.hovered || this.isFocused()) ? Colors.WHITE : Colors.BLACK);
-    context.drawTexture(
-        RenderPipelines.GUI_TEXTURED,
+        this.active && (this.isHovered || this.isFocused()) ? CommonColors.WHITE : CommonColors.BLACK);
+    context.blit(
         this.getTextureId.apply(this.image),
         this.imageBounds.left(),
         this.imageBounds.top(),
-        0,
-        0,
         this.imageBounds.getWidth(),
         this.imageBounds.getHeight(),
-        this.imageWidth,
-        this.imageHeight,
-        this.imageWidth,
-        this.imageHeight);
+        0f,
+        0f,
+        (float) this.imageWidth,
+        (float) this.imageHeight);
   }
 }

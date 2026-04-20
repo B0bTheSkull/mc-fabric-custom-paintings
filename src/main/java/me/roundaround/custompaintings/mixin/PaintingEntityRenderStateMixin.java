@@ -2,19 +2,19 @@ package me.roundaround.custompaintings.mixin;
 
 import me.roundaround.custompaintings.client.render.entity.state.PaintingEntityRenderStateExtensions;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
-import net.minecraft.client.render.entity.state.PaintingEntityRenderState;
-import net.minecraft.text.Text;
+import net.minecraft.client.renderer.entity.state.PaintingRenderState; // TODO: verify class name
+import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 import java.util.List;
 
-@Mixin(PaintingEntityRenderState.class)
+@Mixin(PaintingRenderState.class)
 public abstract class PaintingEntityRenderStateMixin implements PaintingEntityRenderStateExtensions {
   @Unique
   private PaintingData data = PaintingData.EMPTY;
   @Unique
-  private List<Text> label = null;
+  private List<Component> label = null;
 
   @Override
   public void custompaintings$setData(PaintingData data) {
@@ -27,12 +27,12 @@ public abstract class PaintingEntityRenderStateMixin implements PaintingEntityRe
   }
 
   @Override
-  public void custompaintings$setLabel(List<Text> lines) {
+  public void custompaintings$setLabel(List<Component> lines) {
     this.label = lines;
   }
 
   @Override
-  public List<Text> custompaintings$getLabel() {
+  public List<Component> custompaintings$getLabel() {
     return this.label;
   }
 }

@@ -1,17 +1,14 @@
 package me.roundaround.custompaintings.server;
 
-import me.roundaround.custompaintings.generated.Constants;
 import me.roundaround.custompaintings.server.network.ImagePacketQueue;
-import me.roundaround.gradle.api.annotation.Entrypoint;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
 
 import java.net.URI;
 
-@Entrypoint(Entrypoint.SERVER)
 public class CustomPaintingsServerMod implements DedicatedServerModInitializer {
   private static String homepage = null;
 
@@ -22,20 +19,20 @@ public class CustomPaintingsServerMod implements DedicatedServerModInitializer {
     });
 
     homepage = FabricLoader.getInstance()
-        .getModContainer(Constants.MOD_ID)
+        .getModContainer("custompaintings")
         .flatMap((container) -> container.getMetadata().getContact().get("homepage"))
         .filter(str -> !str.isBlank())
         .orElse(null);
   }
 
-  public static Text getDownloadPrompt() {
+  public static Component getDownloadPrompt() {
     if (homepage == null) {
-      return Text.of(
+      return Component.literal(
           "This server uses the Custom Paintings mod. Please install it in your client as well to get the full " +
           "experience!");
     }
-    return Text.literal(
+    return Component.literal(
             "This server uses the Custom Paintings mod. Click here to download it and get the full experience!")
-        .styled((style) -> style.withClickEvent(new ClickEvent.OpenUrl(URI.create(homepage))));
+        .withStyle((style) -> style.withClickEvent(new ClickEvent.OpenUrl(URI.create(homepage))));
   }
 }

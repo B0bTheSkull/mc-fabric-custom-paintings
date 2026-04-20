@@ -2,21 +2,24 @@ package me.roundaround.custompaintings.server.network;
 
 import me.roundaround.custompaintings.entity.decoration.painting.PackData;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
+import me.roundaround.custompaintings.entity.decoration.painting.PaintingEntityExtensions;
 import me.roundaround.custompaintings.network.Networking;
 import me.roundaround.custompaintings.network.PaintingAssignment;
 import me.roundaround.custompaintings.server.CustomPaintingsServerMod;
 import me.roundaround.custompaintings.server.ServerInfo;
 import me.roundaround.custompaintings.server.ServerPaintingManager;
 import me.roundaround.custompaintings.server.registry.ServerPaintingRegistry;
+import me.roundaround.custompaintings.server.world.ServerWorldExtensions;
 import me.roundaround.custompaintings.util.CustomId;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.painting.PaintingEntity;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 import java.util.Collection;
 import java.util.List;
@@ -35,8 +38,8 @@ public final class ServerNetworking {
       boolean skipped,
       int loadErrorOrSkipCount
   ) {
-    server.getPlayerManager()
-        .getPlayerList()
+    server.getPlayerList()
+        .getPlayers()
         .forEach((player) -> sendSummaryPacket(
             player,
             packs,
@@ -48,15 +51,15 @@ public final class ServerNetworking {
   }
 
   public static void sendSummaryPacket(
-      ServerPlayerEntity player,
+      ServerPlayer player,
       List<PackData> packs,
       String combinedImageHash,
       Map<CustomId, Boolean> finishedMigrations,
       boolean skipped,
       int loadErrorOrSkipCount
   ) {
-    if (!ServerPlayNetworking.canSend(player, Networking.SUMMARY_S2C)) {
-      player.sendMessage(CustomPaintingsServerMod.getDownloadPrompt());
+    if (!ServerPlayNetworking.canSend(player, Networking.SummaryS2C.ID)) {
+      player.sendSystemMessage(CustomPaintingsServerMod.getDownloadPrompt());
       return;
     }
     UUID serverId = ServerInfo.getInstance().getServerId();
@@ -67,7 +70,7 @@ public final class ServerNetworking {
   }
 
   public static void sendDownloadSummaryPacket(
-      ServerPlayerEntity player,
+      ServerPlayer player,
       Collection<CustomId> ids,
       int imageCount,
       int byteCount
@@ -76,7 +79,7 @@ public final class ServerNetworking {
   }
 
   public static void sendEditPaintingPacket(
-      ServerPlayerEntity player,
+      ServerPlayer player,
       UUID paintingUuid,
       int paintingId,
       BlockPos pos,
@@ -85,20 +88,20 @@ public final class ServerNetworking {
     ServerPlayNetworking.send(player, new Networking.EditPaintingS2C(paintingUuid, paintingId, pos, facing));
   }
 
-  public static void sendSetPaintingPacketToAll(ServerWorld world, PaintingAssignment assignment) {
+  public static void sendSetPaintingPacketToAll(ServerLevel world, PaintingAssignment assignment) {
     Networking.SetPaintingS2C payload = new Networking.SetPaintingS2C(assignment);
-    world.getPlayers().forEach((player) -> {
+    world.players().forEach((player) -> {
       sendSetPaintingPacket(player, payload);
     });
   }
 
-  public static void sendSetPaintingPacket(ServerPlayerEntity player, Networking.SetPaintingS2C payload) {
-    if (ServerPlayNetworking.canSend(player, payload.getId())) {
+  public static void sendSetPaintingPacket(ServerPlayer player, Networking.SetPaintingS2C payload) {
+    if (ServerPlayNetworking.canSend(player, payload.type())) {
       ServerPlayNetworking.send(player, payload);
     }
   }
 
-  public static void sendSyncAllDataPacket(ServerPlayerEntity player, List<PaintingAssignment> assignments) {
+  public static void sendSyncAllDataPacket(ServerPlayer player, List<PaintingAssignment> assignments) {
     if (ServerPlayNetworking.canSend(player, Networking.SyncAllDataS2C.ID)) {
       ServerPlayNetworking.send(player, new Networking.SyncAllDataS2C(assignments));
     }
@@ -106,18 +109,18 @@ public final class ServerNetworking {
 
   public static void sendMigrationFinishPacketToAll(MinecraftServer server, CustomId id, boolean succeeded) {
     Networking.MigrationFinishS2C payload = new Networking.MigrationFinishS2C(id, succeeded);
-    server.getPlayerManager().getPlayerList().forEach((player) -> {
+    server.getPlayerList().getPlayers().forEach((player) -> {
       sendMigrationFinishPacket(player, payload);
     });
   }
 
-  public static void sendMigrationFinishPacket(ServerPlayerEntity player, Networking.MigrationFinishS2C payload) {
+  public static void sendMigrationFinishPacket(ServerPlayer player, Networking.MigrationFinishS2C payload) {
     if (ServerPlayNetworking.canSend(player, Networking.MigrationFinishS2C.ID)) {
       ServerPlayNetworking.send(player, payload);
     }
   }
 
-  public static void sendOpenMenuPacket(ServerPlayerEntity player) {
+  public static void sendOpenMenuPacket(ServerPlayer player) {
     if (ServerPlayNetworking.canSend(player, Networking.OpenMenuS2C.ID)) {
       ServerPlayNetworking.send(player, new Networking.OpenMenuS2C());
     }
@@ -138,7 +141,7 @@ public final class ServerNetworking {
 
   private static void handleReload(Networking.ReloadC2S payload, ServerPlayNetworking.Context context) {
     context.server().execute(() -> {
-      if (!context.player().hasPermissionLevel(3)) {
+      if (!context.player().createCommandSourceStack().permissions().hasPermission(Permissions.COMMANDS_ADMIN)) {
         return;
       }
       ServerInfo serverInfo = ServerInfo.getInstance();
@@ -154,38 +157,39 @@ public final class ServerNetworking {
 
   private static void handleSetPainting(Networking.SetPaintingC2S payload, ServerPlayNetworking.Context context) {
     context.server().execute(() -> {
-      ServerPlayerEntity player = context.player();
-      ServerWorld world = player.getEntityWorld();
-      Entity entity = world.getEntityById(payload.paintingId());
-      if (!(entity instanceof PaintingEntity painting)) {
+      ServerPlayer player = context.player();
+      ServerLevel world = player.level();
+      Entity entity = world.getEntity(payload.paintingId());
+      if (!(entity instanceof Painting painting)) {
         return;
       }
 
-      if (painting.custompaintings$getEditor() == null ||
-          !painting.custompaintings$getEditor().equals(player.getUuid())) {
+      PaintingEntityExtensions paintingExt = (PaintingEntityExtensions) painting;
+      if (paintingExt.custompaintings$getEditor() == null ||
+          !paintingExt.custompaintings$getEditor().equals(player.getUUID())) {
         return;
       }
 
       PaintingData paintingData = ServerPaintingRegistry.getInstance().get(payload.dataId());
       if (paintingData == null || paintingData.isEmpty()) {
-        painting.custompaintings$setEditor(null);
-        painting.damage(world, player.getDamageSources().playerAttack(player), 0f);
+        paintingExt.custompaintings$setEditor(null);
+        painting.hurtServer(world, world.damageSources().playerAttack(player), 0f);
         return;
       }
 
       if (paintingData.vanilla()) {
-        painting.custompaintings$setVariant(paintingData.id());
+        paintingExt.custompaintings$setVariant(paintingData.id());
       }
-      painting.custompaintings$setData(paintingData);
+      paintingExt.custompaintings$setData(paintingData);
 
-      if (!painting.canStayAttached()) {
-        painting.custompaintings$setEditor(null);
-        painting.damage(world, player.getDamageSources().playerAttack(player), 0f);
+      if (!painting.survives()) {
+        paintingExt.custompaintings$setEditor(null);
+        painting.hurtServer(world, world.damageSources().playerAttack(player), 0f);
         return;
       }
 
-      world.custompaintings$getPaintingManager().setPaintingData(painting, paintingData);
-      painting.custompaintings$setEditor(null);
+      ((ServerWorldExtensions) world).custompaintings$getPaintingManager().setPaintingData(painting, paintingData);
+      paintingExt.custompaintings$setEditor(null);
     });
   }
 

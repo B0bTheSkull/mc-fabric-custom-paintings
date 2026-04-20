@@ -1,11 +1,10 @@
 package me.roundaround.custompaintings.config;
 
-import me.roundaround.custompaintings.generated.Constants;
-import me.roundaround.custompaintings.roundalib.config.ConfigPath;
-import me.roundaround.custompaintings.roundalib.config.manage.ModConfigImpl;
-import me.roundaround.custompaintings.roundalib.config.manage.store.GameScopedFileStore;
-import me.roundaround.custompaintings.roundalib.config.option.BooleanConfigOption;
-import me.roundaround.custompaintings.roundalib.config.option.IntConfigOption;
+import me.roundaround.roundalib.config.ConfigPath;
+import me.roundaround.roundalib.config.manage.ModConfigImpl;
+import me.roundaround.roundalib.config.manage.store.GameScopedFileStore;
+import me.roundaround.roundalib.config.option.BooleanConfigOption;
+import me.roundaround.roundalib.config.option.IntConfigOption;
 
 public class CustomPaintingsConfig extends ModConfigImpl implements GameScopedFileStore {
   private static CustomPaintingsConfig instance = null;
@@ -25,7 +24,7 @@ public class CustomPaintingsConfig extends ModConfigImpl implements GameScopedFi
   public BooleanConfigOption renderArtworkOnItems;
 
   private CustomPaintingsConfig() {
-    super(Constants.MOD_ID, "game");
+    super("custompaintings", "game");
   }
 
   @Override

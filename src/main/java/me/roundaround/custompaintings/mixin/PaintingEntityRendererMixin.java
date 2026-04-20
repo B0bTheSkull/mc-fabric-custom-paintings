@@ -5,19 +5,20 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import me.roundaround.custompaintings.client.registry.ClientPaintingRegistry;
+import me.roundaround.custompaintings.client.render.entity.state.PaintingEntityRenderStateExtensions;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.PaintingEntityRenderer;
-import net.minecraft.client.render.entity.state.PaintingEntityRenderState;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.decoration.painting.PaintingEntity;
-import net.minecraft.screen.ScreenTexts;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import me.roundaround.custompaintings.entity.decoration.painting.PaintingEntityExtensions;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector; // TODO: verify class name - may have moved
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider; // TODO: verify - was EntityRendererFactory
+import net.minecraft.client.renderer.entity.PaintingRenderer; // TODO: verify - was (Painting)Renderer
+import net.minecraft.client.renderer.entity.state.PaintingRenderState; // TODO: verify - was (Painting)RenderState
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.entity.decoration.painting.Painting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,20 +27,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-@Mixin(PaintingEntityRenderer.class)
-public abstract class PaintingEntityRendererMixin extends EntityRenderer<PaintingEntity, PaintingEntityRenderState> {
-  public PaintingEntityRendererMixin(EntityRendererFactory.Context context) {
+// TODO: Verify all mixin target class names and method descriptors for MC 26.1.2
+// (Painting)Renderer -> PaintingRenderer (or check actual name)
+// (Painting)RenderState -> PaintingRenderState (or check actual name)
+// EntityRendererFactory.Context -> EntityRendererProvider.Context (or check actual name)
+@Mixin(PaintingRenderer.class)
+public abstract class PaintingEntityRendererMixin extends EntityRenderer<Painting, PaintingRenderState> {
+  public PaintingEntityRendererMixin(EntityRendererProvider.Context context) {
     super(context);
   }
 
   @ModifyExpressionValue(
-      method = "updateRenderState(Lnet/minecraft/entity/decoration/painting/PaintingEntity;" +
-               "Lnet/minecraft/client/render/entity/state/PaintingEntityRenderState;F)V", at = @At(
-      value = "INVOKE", target = "Lnet/minecraft/registry/entry/RegistryEntry;value()Ljava/lang/Object;"
+      method = "updateRenderState(Lnet/minecraft/world/entity/decoration/painting/Painting;" +
+               "Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;F)V", at = @At( // TODO: verify descriptor
+      value = "INVOKE", target = "Lnet/minecraft/core/Holder;value()Ljava/lang/Object;"
   )
   )
-  private Object getAltVariant(Object original, @Local(argsOnly = true) PaintingEntity painting) {
-    PaintingData data = painting.custompaintings$getData();
+  private Object getAltVariant(Object original, @Local(argsOnly = true) Painting painting) {
+    PaintingData data = ((PaintingEntityExtensions) painting).custompaintings$getData();
     if (data.isEmpty() || data.vanilla()) {
       return original;
     }
@@ -47,35 +52,47 @@ public abstract class PaintingEntityRendererMixin extends EntityRenderer<Paintin
   }
 
   @Inject(
-      method = "updateRenderState(Lnet/minecraft/entity/decoration/painting/PaintingEntity;" +
-               "Lnet/minecraft/client/render/entity/state/PaintingEntityRenderState;F)V", at = @At("RETURN")
+      method = "updateRenderState(Lnet/minecraft/world/entity/decoration/painting/Painting;" +
+               "Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;F)V", at = @At("RETURN") // TODO: verify descriptor
   )
   private void afterUpdateRenderState(
-      PaintingEntity painting,
-      PaintingEntityRenderState renderState,
+      Painting painting,
+      PaintingRenderState renderState,
       float f,
       CallbackInfo ci
   ) {
-    renderState.custompaintings$setData(painting.custompaintings$getData());
-    renderState.custompaintings$setLabel(this.getMultilineLabel(painting));
-    List<Text> lines = this.getMultilineLabel(painting);
-    renderState.displayName = lines == null ? null : ScreenTexts.joinLines(lines);
+    ((PaintingEntityRenderStateExtensions) renderState).custompaintings$setData(((PaintingEntityExtensions) painting).custompaintings$getData());
+    List<Component> lines = this.getMultilineLabel(painting);
+    ((PaintingEntityRenderStateExtensions) renderState).custompaintings$setLabel(lines);
+    renderState.nameTag = lines == null ? null : this.joinLines(lines);
+  }
+
+  @Unique
+  private Component joinLines(List<Component> lines) {
+    if (lines.isEmpty()) {
+      return null;
+    }
+    net.minecraft.network.chat.MutableComponent result = Component.empty().append(lines.get(0));
+    for (int i = 1; i < lines.size(); i++) {
+      result.append("\n").append(lines.get(i));
+    }
+    return result;
   }
 
   @WrapOperation(
-      method = "render(Lnet/minecraft/client/render/entity/state/PaintingEntityRenderState;" +
-               "Lnet/minecraft/client/util/math/MatrixStack;" +
-               "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;" +
-               "Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At(
-      value = "INVOKE", target = "Lnet/minecraft/client/texture/Sprite;getAtlasId()Lnet/minecraft/util/Identifier;"
+      method = "render(Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;" + // TODO: verify descriptor
+               "Lcom/mojang/blaze3d/vertex/PoseStack;" +
+               "Lnet/minecraft/client/render/command/SubmitNodeCollector;" + // TODO: verify
+               "Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At( // TODO: verify
+      value = "INVOKE", target = "Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;atlasLocation()Lnet/minecraft/resources/Identifier;" // TODO: verify method name
   )
   )
   private Identifier swapAtlasId(
-      Sprite instance,
+      TextureAtlasSprite instance,
       Operation<Identifier> original,
-      @Local(argsOnly = true) PaintingEntityRenderState renderState
+      @Local(argsOnly = true) PaintingRenderState renderState
   ) {
-    PaintingData data = renderState.custompaintings$getData();
+    PaintingData data = ((PaintingEntityRenderStateExtensions) renderState).custompaintings$getData();
     if (data.vanilla()) {
       return original.call(instance);
     }
@@ -83,32 +100,32 @@ public abstract class PaintingEntityRendererMixin extends EntityRenderer<Paintin
   }
 
   @WrapOperation(
-      method = "render(Lnet/minecraft/client/render/entity/state/PaintingEntityRenderState;" +
-               "Lnet/minecraft/client/util/math/MatrixStack;" +
-               "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;" +
-               "Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At(
+      method = "render(Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;" + // TODO: verify descriptor
+               "Lcom/mojang/blaze3d/vertex/PoseStack;" +
+               "Lnet/minecraft/client/render/command/SubmitNodeCollector;" + // TODO: verify
+               "Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At( // TODO: verify
       value = "INVOKE",
-      target = "Lnet/minecraft/client/render/entity/PaintingEntityRenderer;renderPainting" +
-               "(Lnet/minecraft/client/util/math/MatrixStack;" +
-               "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;" +
-               "Lnet/minecraft/client/render/RenderLayer;[IIILnet/minecraft/client/texture/Sprite;" +
-               "Lnet/minecraft/client/texture/Sprite;)V"
+      target = "Lnet/minecraft/client/renderer/entity/PaintingRenderer;renderPainting" + // TODO: verify method signature
+               "(Lcom/mojang/blaze3d/vertex/PoseStack;" +
+               "Lnet/minecraft/client/render/command/SubmitNodeCollector;" + // TODO: verify
+               "Lnet/minecraft/client/renderer/RenderType;[IIILnet/minecraft/client/renderer/texture/TextureAtlasSprite;" +
+               "Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;)V"
   )
   )
   private void modifyRenderPaintingArgs(
-      PaintingEntityRenderer instance,
-      MatrixStack matrices,
-      OrderedRenderCommandQueue orderedRenderCommandQueue,
-      RenderLayer renderLayer,
+      PaintingRenderer instance,
+      PoseStack matrices,
+      SubmitNodeCollector orderedRenderCommandQueue,
+      RenderType renderLayer,
       int[] lightmapCoordinates,
       int width,
       int height,
-      Sprite frontSprite,
-      Sprite backSprite,
+      TextureAtlasSprite frontSprite,
+      TextureAtlasSprite backSprite,
       Operation<Void> original,
-      @Local(argsOnly = true) PaintingEntityRenderState renderState
+      @Local(argsOnly = true) PaintingRenderState renderState
   ) {
-    PaintingData data = renderState.custompaintings$getData();
+    PaintingData data = ((PaintingEntityRenderStateExtensions) renderState).custompaintings$getData();
     if (!data.isEmpty() && !data.vanilla()) {
       ClientPaintingRegistry registry = ClientPaintingRegistry.getInstance();
       width = data.width();
@@ -131,13 +148,13 @@ public abstract class PaintingEntityRendererMixin extends EntityRenderer<Paintin
   }
 
   @Unique
-  private List<Text> getMultilineLabel(PaintingEntity painting) {
-    Text customName = painting.getCustomName();
+  private List<Component> getMultilineLabel(Painting painting) {
+    Component customName = painting.getCustomName();
     if (customName != null) {
       return List.of(customName);
     }
 
-    PaintingData data = painting.custompaintings$getData();
+    PaintingData data = ((PaintingEntityExtensions) painting).custompaintings$getData();
     if (data.isEmpty()) {
       return null;
     }

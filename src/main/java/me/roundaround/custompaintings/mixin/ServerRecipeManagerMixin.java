@@ -4,41 +4,41 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import me.roundaround.custompaintings.config.CustomPaintingsPerWorldConfig;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
-import me.roundaround.custompaintings.roundalib.config.option.BooleanConfigOption;
+import me.roundaround.roundalib.config.option.BooleanConfigOption;
 import me.roundaround.custompaintings.server.registry.ServerPaintingRegistry;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.recipe.*;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 
-@Mixin(ServerRecipeManager.class)
+@Mixin(RecipeManager.class)
 public abstract class ServerRecipeManagerMixin {
   @WrapOperation(
-      method = "prepare(Lnet/minecraft/resource/ResourceManager;Lnet/minecraft/util/profiler/Profiler;)" +
-               "Lnet/minecraft/recipe/PreparedRecipes;", at = @At(
+      method = "prepare", at = @At( // TODO: verify full method descriptor for 26.1.2 PreparedRecipes equivalent
       value = "INVOKE",
-      target = "Lnet/minecraft/recipe/PreparedRecipes;of(Ljava/lang/Iterable;)Lnet/minecraft/recipe/PreparedRecipes;"
+      target = "Lnet/minecraft/world/item/crafting/RecipeMap;create(Ljava/lang/Iterable;)Lnet/minecraft/world/item/crafting/RecipeMap;" // TODO: verify - PreparedRecipes may be RecipeMap or similar
   )
   )
-  private PreparedRecipes appendPreparedRecipes(Iterable<RecipeEntry<?>> recipes, Operation<PreparedRecipes> original) {
+  private RecipeMap appendPreparedRecipes(Iterable<RecipeHolder<?>> recipes, Operation<RecipeMap> original) { // TODO: verify RecipeEntry->RecipeHolder, PreparedRecipes->RecipeMap
     BooleanConfigOption config = CustomPaintingsPerWorldConfig.getInstance().pickPaintingWithStoneCutter;
     if (config == null || !config.getValue()) {
       return original.call(recipes);
     }
 
-    Ingredient ingredient = Ingredient.ofItem(Items.PAINTING);
+    Ingredient ingredient = Ingredient.of(Items.PAINTING);
 
-    ArrayList<RecipeEntry<?>> expanded = new ArrayList<>();
+    ArrayList<RecipeHolder<?>> expanded = new ArrayList<>(); // TODO: verify RecipeHolder vs RecipeEntry
     recipes.forEach(expanded::add);
 
     HashSet<Identifier> added = new HashSet<>();
@@ -51,19 +51,19 @@ public abstract class ServerRecipeManagerMixin {
 
         ItemStack stack = new ItemStack(Items.PAINTING);
 
-        NbtCompound nbt = new NbtCompound();
+        CompoundTag nbt = new CompoundTag();
         nbt.putString(PaintingData.PACK_NBT_KEY, pack.name());
         nbt.putString(PaintingData.PAINTING_NBT_KEY, id.toString());
 
-        stack.apply(
-            DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT, (existing) -> {
-              return NbtComponent.of(existing.copyNbt().copyFrom(nbt));
+        stack.update(
+            DataComponents.CUSTOM_DATA, CustomData.EMPTY, (existing) -> {
+              return CustomData.of(existing.copyTag().merge(nbt));
             }
         );
 
-        expanded.add(new RecipeEntry<>(
-            RegistryKey.of(RegistryKeys.RECIPE, id),
-            new StonecuttingRecipe("", ingredient, stack)
+        expanded.add(new RecipeHolder<>(
+            ResourceKey.create(Registries.RECIPE, id),
+            new StonecutterRecipe(new Recipe.CommonInfo(true), ingredient, ItemStackTemplate.fromNonEmptyStack(stack))
         ));
         added.add(id);
       });

@@ -3,12 +3,12 @@ package me.roundaround.custompaintings.mixin;
 import me.roundaround.custompaintings.CustomPaintingsMod;
 import me.roundaround.custompaintings.client.gui.screen.LegacyConvertScreen;
 import me.roundaround.custompaintings.config.CustomPaintingsPerWorldConfig;
-import me.roundaround.custompaintings.roundalib.client.gui.util.GuiUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.Style;
+import me.roundaround.roundalib.client.gui.util.GuiUtil;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Style;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,19 +18,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Screen.class)
 public abstract class ScreenMixin {
   @Inject(
-      method = "handleTextClick", at = @At(
+      method = "handleComponentClicked", at = @At( // TODO: verify method name - was handleTextClick
       value = "INVOKE",
-      target = "Lnet/minecraft/text/Style;getClickEvent()Lnet/minecraft/text/ClickEvent;",
+      target = "Lnet/minecraft/network/chat/Style;getClickEvent()Lnet/minecraft/network/chat/ClickEvent;",
       shift = At.Shift.AFTER
   ), cancellable = true
   )
   public void interceptTextClick(Style style, CallbackInfoReturnable<Boolean> cir) {
     ClickEvent clickEvent = style.getClickEvent();
-    if (clickEvent == null || clickEvent.getAction() != ClickEvent.Action.RUN_COMMAND) {
+    if (!(clickEvent instanceof ClickEvent.RunCommand runCommand)) {
       return;
     }
 
-    switch (clickEvent.getAction().asString()) {
+    switch (runCommand.command()) {
       case CustomPaintingsMod.MSG_CMD_IGNORE -> this.onPress(this::ignore, cir);
       case CustomPaintingsMod.MSG_CMD_OPEN_CONVERT_SCREEN -> this.onPress(this::openConvertScreen, cir);
     }
@@ -48,15 +48,15 @@ public abstract class ScreenMixin {
     CustomPaintingsPerWorldConfig.getInstance().silenceConvertPrompt.setValue(true);
     CustomPaintingsPerWorldConfig.getInstance().writeToStore();
 
-    MinecraftClient client = GuiUtil.getClient();
-    if (client.currentScreen instanceof ChatScreen) {
+    Minecraft client = GuiUtil.getClient();
+    if (client.screen instanceof ChatScreen) {
       client.setScreen(null);
     }
   }
 
   @Unique
   private void openConvertScreen() {
-    MinecraftClient client = GuiUtil.getClient();
+    Minecraft client = GuiUtil.getClient();
     client.setScreen(new LegacyConvertScreen(client, null));
   }
 }

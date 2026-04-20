@@ -15,82 +15,82 @@ import com.llamalad7.mixinextras.sugar.Local;
 
 import me.roundaround.custompaintings.client.registry.ClientPaintingRegistry;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
+import me.roundaround.custompaintings.entity.decoration.painting.PaintingEntityExtensions;
 import me.roundaround.custompaintings.network.Networking;
 import me.roundaround.custompaintings.server.network.ServerNetworking;
 import me.roundaround.custompaintings.util.CustomId;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.component.type.TooltipDisplayComponent;
-import net.minecraft.entity.decoration.painting.PaintingEntity;
-import net.minecraft.entity.decoration.painting.PaintingVariant;
-import net.minecraft.entity.decoration.painting.PaintingVariants;
-import net.minecraft.item.DecorationItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TooltipDisplay; // TODO: verify class name - was TooltipDisplayComponent
+import net.minecraft.world.entity.decoration.painting.Painting;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
+import net.minecraft.world.entity.decoration.painting.PaintingVariants;
+import net.minecraft.world.item.HangingEntityItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.TooltipFlag; // TODO: verify - was tooltip.TooltipType
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 
-@Mixin(DecorationItem.class)
+@Mixin(HangingEntityItem.class)
 public abstract class DecorationItemMixin {
-  @WrapOperation(method = "useOnBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/decoration/painting/PaintingEntity;placePainting"
-      +
-      "(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/math/Direction;)" +
+  @WrapOperation(method = "useOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/decoration/painting/Painting;create" +
+      "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)" +
       "Ljava/util/Optional;"))
-  private Optional<PaintingEntity> wrapPlacePainting(
-      World world,
+  private Optional<Painting> wrapPlacePainting(
+      Level world,
       BlockPos pos,
       Direction facing,
-      Operation<Optional<PaintingEntity>> original,
-      @Local(argsOnly = true) ItemUsageContext context,
+      Operation<Optional<Painting>> original,
+      @Local(argsOnly = true) UseOnContext context,
       @Local ItemStack stack) {
-    if (!(context.getPlayer() instanceof ServerPlayerEntity player) ||
+    if (!(context.getPlayer() instanceof ServerPlayer player) ||
         !ServerPlayNetworking.canSend(player, Networking.EditPaintingS2C.ID)) {
       return original.call(world, pos, facing);
     }
 
-    Optional<RegistryEntry.Reference<PaintingVariant>> placeholderVariant = world.getRegistryManager()
-        .getOrThrow(RegistryKeys.PAINTING_VARIANT)
-        .getOptional(PaintingVariants.KEBAB);
+    Optional<Holder.Reference<PaintingVariant>> placeholderVariant = world.registryAccess()
+        .lookupOrThrow(Registries.PAINTING_VARIANT)
+        .get(PaintingVariants.KEBAB);
     if (placeholderVariant.isEmpty()) {
       return Optional.empty();
     }
 
-    PaintingEntity painting = new PaintingEntity(world, pos, facing, placeholderVariant.get());
+    Painting painting = new Painting(world, pos, facing, placeholderVariant.get());
 
     PaintingData data = getStackPainting(stack);
     if (data != null && !data.isEmpty()) {
-      painting.custompaintings$setData(data);
+      ((PaintingEntityExtensions) painting).custompaintings$setData(data);
       return Optional.of(painting);
     }
 
-    if (!painting.canStayAttached()) {
+    if (!painting.survives()) {
       return Optional.empty();
     }
 
-    painting.custompaintings$setEditor(player.getUuid());
+    ((PaintingEntityExtensions) painting).custompaintings$setEditor(player.getUUID());
 
-    ServerNetworking.sendEditPaintingPacket(player, painting.getUuid(), painting.getId(), pos, facing);
+    ServerNetworking.sendEditPaintingPacket(player, painting.getUUID(), painting.getId(), pos, facing);
 
     return Optional.of(painting);
   }
 
-  @Inject(method = "appendTooltip", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;get(Lnet/minecraft/component/ComponentType;)Ljava/lang/Object;"), cancellable = true)
+  @Inject(method = "appendHoverText", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;get(Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object;"), cancellable = true) // TODO: verify method name appendHoverText
   private void appendCustomTooltip(
       ItemStack stack,
       Item.TooltipContext context,
-      TooltipDisplayComponent displayComponent,
-      Consumer<Text> textConsumer,
-      TooltipType type,
+      TooltipDisplay displayComponent, // TODO: verify class name
+      Consumer<Component> textConsumer,
+      TooltipFlag type, // TODO: verify TooltipFlag
       CallbackInfo ci) {
     PaintingData painting = getStackPainting(stack);
     if (painting == null || painting.isEmpty()) {
@@ -101,7 +101,7 @@ public abstract class DecorationItemMixin {
     painting.getTooltipArtistText().ifPresent(textConsumer);
 
     getStackPackName(stack).ifPresent((pack) -> {
-      textConsumer.accept(Text.literal(pack).formatted(Formatting.AQUA));
+      textConsumer.accept(Component.literal(pack).withStyle(ChatFormatting.AQUA));
     });
 
     textConsumer.accept(painting.getTooltipDimensionsText());
@@ -110,12 +110,12 @@ public abstract class DecorationItemMixin {
 
   @Unique
   private static PaintingData getStackPainting(ItemStack stack) {
-    NbtComponent component = stack.get(DataComponentTypes.CUSTOM_DATA);
+    CustomData component = stack.get(DataComponents.CUSTOM_DATA);
     if (component == null || component.isEmpty()) {
       return null;
     }
 
-    NbtCompound nbt = component.copyNbt();
+    CompoundTag nbt = component.copyTag();
     String id = nbt.getString(PaintingData.PAINTING_NBT_KEY).orElse(null);
     if (id == null || id.isEmpty()) {
       return null;
@@ -131,12 +131,12 @@ public abstract class DecorationItemMixin {
 
   @Unique
   private static Optional<String> getStackPackName(ItemStack stack) {
-    NbtComponent component = stack.get(DataComponentTypes.CUSTOM_DATA);
+    CustomData component = stack.get(DataComponents.CUSTOM_DATA);
     if (component == null || component.isEmpty()) {
       return null;
     }
 
-    NbtCompound nbt = component.copyNbt();
+    CompoundTag nbt = component.copyTag();
     return nbt.getString(PaintingData.PACK_NBT_KEY);
   }
 }

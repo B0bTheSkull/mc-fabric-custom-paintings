@@ -1,15 +1,12 @@
 package me.roundaround.custompaintings.mixin;
 
-import net.minecraft.client.texture.SpriteContents;
-import net.minecraft.client.texture.SpriteLoader;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.gen.Invoker;
+// SpriteLoader.stitch() was removed in MC 26.1.2.
+// Atlas stitching is now done directly via Stitcher + TextureAtlasSpriteAccessor.
+// This file is kept as a placeholder; the mixin target below is valid but injects nothing.
 
-import java.util.List;
-import java.util.concurrent.Executor;
+import net.minecraft.client.renderer.texture.SpriteLoader;
+import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(SpriteLoader.class)
-public interface SpriteLoaderAccessor {
-  @Invoker("stitch")
-  SpriteLoader.StitchResult invokeStitch(List<SpriteContents> sprites, int mipLevel, Executor executor);
+public abstract class SpriteLoaderAccessor {
 }

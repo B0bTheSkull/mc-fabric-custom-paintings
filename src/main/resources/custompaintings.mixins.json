@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "package": "me.roundaround.custompaintings.mixin",
+  "mixins": [
+    "DecorationItemMixin",
+    "EntityMixin",
+    "ItemGroupsMixin",
+    "PaintingEntityMixin",
+    "SaveLoadingDataPacksMixin",
+    "ServerRecipeManagerMixin",
+    "ServerWorldMixin"
+  ],
+  "client": [
+    "BakedModelManagerAccessor",
+    "ItemModelManagerMixin",
+    "PaintingEntityRendererMixin",
+    "PaintingEntityRenderStateMixin",
+    "ScreenMixin",
+    "ServerResourcePackLoaderMixin",
+    "SpriteLoaderAccessor",
+    "TextureAtlasSpriteAccessor"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

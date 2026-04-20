@@ -1,42 +1,42 @@
 package me.roundaround.custompaintings.client.option;
 
 import me.roundaround.custompaintings.client.gui.screen.MainMenuScreen;
-import me.roundaround.custompaintings.roundalib.event.MinecraftClientEvents;
-import me.roundaround.custompaintings.roundalib.event.ScreenInputEvent;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
+import me.roundaround.roundalib.event.MinecraftClientEvents;
+import me.roundaround.roundalib.event.ScreenInputEvent;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.KeyMapping;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.lwjgl.glfw.GLFW;
 
 public class KeyBindings {
-  public static KeyBinding openMenu;
+  public static KeyMapping openMenu;
 
   private KeyBindings() {
   }
 
   public static void register() {
-    openMenu = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+    openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
         "custompaintings.key.openMainMenu",
-        InputUtil.Type.KEYSYM,
+        InputConstants.Type.KEYSYM,
         GLFW.GLFW_KEY_U,
-        KeyBinding.Category.MISC
+        KeyMapping.Category.MISC
     ));
 
     MinecraftClientEvents.HANDLE_INPUT.register((client) -> {
-      while (openMenu.wasPressed()) {
-        client.setScreen(new MainMenuScreen(client.currentScreen));
+      while (openMenu.consumeClick()) {
+        client.setScreen(new MainMenuScreen(client.screen));
       }
     });
 
     ScreenInputEvent.EVENT.register((screen, input) -> {
-      MinecraftClient client = MinecraftClient.getInstance();
-      if (client.currentScreen != null && !(client.currentScreen instanceof TitleScreen)) {
+      Minecraft client = Minecraft.getInstance();
+      if (client.screen != null && !(client.screen instanceof TitleScreen)) {
         return false;
       }
-      if (openMenu.matchesKey(input)) {
-        client.setScreen(new MainMenuScreen(client.currentScreen));
+      if (openMenu.matches(input)) {
+        client.setScreen(new MainMenuScreen(client.screen));
         return true;
       }
       return false;
