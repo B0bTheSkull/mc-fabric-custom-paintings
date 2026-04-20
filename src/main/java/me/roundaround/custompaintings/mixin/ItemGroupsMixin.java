@@ -24,7 +24,7 @@ import net.minecraft.core.Holder;
 
 @Mixin(CreativeModeTabs.class)
 public class ItemGroupsMixin {
-  @Inject(method = "addPaintings", at = @At("RETURN")) // TODO: verify method name in 26.1.2
+  @Inject(method = "generatePresetPaintings", at = @At("RETURN"))
   private static void afterAddPaintings(
       CreativeModeTab.Output entries,
       HolderLookup.Provider registries,

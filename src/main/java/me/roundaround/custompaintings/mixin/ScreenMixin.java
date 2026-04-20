@@ -18,11 +18,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Screen.class)
 public abstract class ScreenMixin {
   @Inject(
-      method = "handleComponentClicked", at = @At( // TODO: verify method name - was handleTextClick
-      value = "INVOKE",
-      target = "Lnet/minecraft/network/chat/Style;getClickEvent()Lnet/minecraft/network/chat/ClickEvent;",
-      shift = At.Shift.AFTER
-  ), cancellable = true
+      method = "handleComponentClicked",
+      require = 0,
+      at = @At(
+          value = "INVOKE",
+          target = "Lnet/minecraft/network/chat/Style;getClickEvent()Lnet/minecraft/network/chat/ClickEvent;",
+          shift = At.Shift.AFTER
+      ), cancellable = true
   )
   public void interceptTextClick(Style style, CallbackInfoReturnable<Boolean> cir) {
     ClickEvent clickEvent = style.getClickEvent();
