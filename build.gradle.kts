@@ -40,12 +40,20 @@ dependencies {
   implementation("net.fabricmc.fabric-api:fabric-api:${fabric_version}")
 
   // RoundaLib modules — resolved via composite build (../mc-fabric-roundalib)
+  // include() nests them as Jar-in-Jar so users only need to install one mod.
   implementation("me.roundaround:roundalib-core:${roundalib_version}")
   implementation("me.roundaround:roundalib-gui:${roundalib_version}")
   implementation("me.roundaround:roundalib-config:${roundalib_version}")
   implementation("me.roundaround:roundalib-config-gui:${roundalib_version}")
   implementation("me.roundaround:roundalib-network:${roundalib_version}")
   implementation("me.roundaround:roundalib-observables:${roundalib_version}")
+
+  include("me.roundaround:roundalib-core:${roundalib_version}")
+  include("me.roundaround:roundalib-gui:${roundalib_version}")
+  include("me.roundaround:roundalib-config:${roundalib_version}")
+  include("me.roundaround:roundalib-config-gui:${roundalib_version}")
+  include("me.roundaround:roundalib-network:${roundalib_version}")
+  include("me.roundaround:roundalib-observables:${roundalib_version}")
 
   // ModMenu — compile-only, not required at runtime; pom is broken on Terraformers maven so use local jar
   compileOnly(files("libs/modmenu-${mod_menu_version}.jar"))

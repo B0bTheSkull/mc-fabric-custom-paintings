@@ -36,17 +36,9 @@ You also need the roundalib jars built — they're in `../mc-fabric-roundalib/mo
 
 ### Installing
 
-Drop these jars in your Fabric mods folder:
+Drop `custompaintings-1.0.0.jar` in your Fabric mods folder. The 6 RoundaLib modules are bundled inside as Jar-in-Jar — no separate install needed.
 
-- `custompaintings-1.0.0.jar`
-- `roundalib-4.0.0.jar`
-- `roundalib-config-4.0.0.jar`
-- `roundalib-config-gui-4.0.0.jar`
-- `roundalib-gui-4.0.0.jar`
-- `roundalib-network-4.0.0.jar`
-- `roundalib-observables-4.0.0.jar`
-
-Plus the standard Fabric API for 26.1.2.
+You also need the standard Fabric API for 26.1.2.
 
 ### Adding your own paintings
 
