@@ -31,7 +31,6 @@ loom {
 repositories {
   mavenCentral()
   maven("https://maven.fabricmc.net/")
-  maven("https://maven.terraformersmc.com/releases")
   mavenLocal()
 }
 
@@ -48,8 +47,8 @@ dependencies {
   implementation("me.roundaround:roundalib-network:${roundalib_version}")
   implementation("me.roundaround:roundalib-observables:${roundalib_version}")
 
-  // ModMenu — compile-only, not required at runtime
-  compileOnly("com.terraformersmc:modmenu:${mod_menu_version}")
+  // ModMenu — compile-only, not required at runtime; pom is broken on Terraformers maven so use local jar
+  compileOnly(files("libs/modmenu-${mod_menu_version}.jar"))
 }
 
 tasks.processResources {

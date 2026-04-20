@@ -9,11 +9,11 @@ import me.roundaround.custompaintings.client.render.entity.state.PaintingEntityR
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingEntityExtensions;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.SubmitNodeCollector; // TODO: verify class name - may have moved
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererProvider; // TODO: verify - was EntityRendererFactory
-import net.minecraft.client.renderer.entity.PaintingRenderer; // TODO: verify - was (Painting)Renderer
-import net.minecraft.client.renderer.entity.state.PaintingRenderState; // TODO: verify - was (Painting)RenderState
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.PaintingRenderer;
+import net.minecraft.client.renderer.entity.state.PaintingRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.world.entity.decoration.painting.Painting;
@@ -27,10 +27,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-// TODO: Verify all mixin target class names and method descriptors for MC 26.1.2
-// (Painting)Renderer -> PaintingRenderer (or check actual name)
-// (Painting)RenderState -> PaintingRenderState (or check actual name)
-// EntityRendererFactory.Context -> EntityRendererProvider.Context (or check actual name)
 @Mixin(PaintingRenderer.class)
 public abstract class PaintingEntityRendererMixin extends EntityRenderer<Painting, PaintingRenderState> {
   public PaintingEntityRendererMixin(EntityRendererProvider.Context context) {
@@ -38,8 +34,8 @@ public abstract class PaintingEntityRendererMixin extends EntityRenderer<Paintin
   }
 
   @ModifyExpressionValue(
-      method = "updateRenderState(Lnet/minecraft/world/entity/decoration/painting/Painting;" +
-               "Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;F)V", at = @At( // TODO: verify descriptor
+      method = "extractRenderState(Lnet/minecraft/world/entity/decoration/painting/Painting;" +
+               "Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;F)V", at = @At(
       value = "INVOKE", target = "Lnet/minecraft/core/Holder;value()Ljava/lang/Object;"
   )
   )
@@ -52,8 +48,8 @@ public abstract class PaintingEntityRendererMixin extends EntityRenderer<Paintin
   }
 
   @Inject(
-      method = "updateRenderState(Lnet/minecraft/world/entity/decoration/painting/Painting;" +
-               "Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;F)V", at = @At("RETURN") // TODO: verify descriptor
+      method = "extractRenderState(Lnet/minecraft/world/entity/decoration/painting/Painting;" +
+               "Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;F)V", at = @At("RETURN")
   )
   private void afterUpdateRenderState(
       Painting painting,
@@ -80,11 +76,11 @@ public abstract class PaintingEntityRendererMixin extends EntityRenderer<Paintin
   }
 
   @WrapOperation(
-      method = "render(Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;" + // TODO: verify descriptor
+      method = "submit(Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;" +
                "Lcom/mojang/blaze3d/vertex/PoseStack;" +
-               "Lnet/minecraft/client/render/command/SubmitNodeCollector;" + // TODO: verify
-               "Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At( // TODO: verify
-      value = "INVOKE", target = "Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;atlasLocation()Lnet/minecraft/resources/Identifier;" // TODO: verify method name
+               "Lnet/minecraft/client/renderer/SubmitNodeCollector;" +
+               "Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At(
+      value = "INVOKE", target = "Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;atlasLocation()Lnet/minecraft/resources/Identifier;"
   )
   )
   private Identifier swapAtlasId(
@@ -100,15 +96,15 @@ public abstract class PaintingEntityRendererMixin extends EntityRenderer<Paintin
   }
 
   @WrapOperation(
-      method = "render(Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;" + // TODO: verify descriptor
+      method = "submit(Lnet/minecraft/client/renderer/entity/state/PaintingRenderState;" +
                "Lcom/mojang/blaze3d/vertex/PoseStack;" +
-               "Lnet/minecraft/client/render/command/SubmitNodeCollector;" + // TODO: verify
-               "Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At( // TODO: verify
+               "Lnet/minecraft/client/renderer/SubmitNodeCollector;" +
+               "Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At(
       value = "INVOKE",
-      target = "Lnet/minecraft/client/renderer/entity/PaintingRenderer;renderPainting" + // TODO: verify method signature
+      target = "Lnet/minecraft/client/renderer/entity/PaintingRenderer;renderPainting" +
                "(Lcom/mojang/blaze3d/vertex/PoseStack;" +
-               "Lnet/minecraft/client/render/command/SubmitNodeCollector;" + // TODO: verify
-               "Lnet/minecraft/client/renderer/RenderType;[IIILnet/minecraft/client/renderer/texture/TextureAtlasSprite;" +
+               "Lnet/minecraft/client/renderer/SubmitNodeCollector;" +
+               "Lnet/minecraft/client/renderer/rendertype/RenderType;[IIILnet/minecraft/client/renderer/texture/TextureAtlasSprite;" +
                "Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;)V"
   )
   )

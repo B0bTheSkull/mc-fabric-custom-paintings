@@ -8,9 +8,11 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.entity.decoration.painting.PaintingVariant;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Holder;
-import net.minecraft.world.level.storage.ValueInput; // TODO: verify class name - net.minecraft.world.level.storage.ValueInput may have moved
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -20,6 +22,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.UUID;
 
@@ -107,5 +110,26 @@ public abstract class PaintingEntityMixin extends HangingEntity implements Paint
       return original;
     }
     return data.toVariant();
+  }
+
+  @Inject(method = "calculateBoundingBox", at = @At("HEAD"), cancellable = true)
+  private void custompaintings$bottomLeftAnchor(
+      BlockPos pos, Direction facing, CallbackInfoReturnable<AABB> cir) {
+    PaintingData data = this.custompaintings$getData();
+    if (data.isEmpty()) {
+      return;
+    }
+    int width = data.width();
+    int height = data.height();
+    Direction.Axis axis = facing.getAxis();
+    Direction right = facing.getCounterClockWise();
+    Vec3 anchor = Vec3.atCenterOf(pos)
+        .relative(facing, -0.46875)
+        .relative(right, (width - 1) / 2.0)
+        .relative(Direction.UP, (height - 1) / 2.0);
+    double xSize = axis == Direction.Axis.X ? 0.0625 : width;
+    double ySize = height;
+    double zSize = axis == Direction.Axis.Z ? 0.0625 : width;
+    cir.setReturnValue(AABB.ofSize(anchor, xSize, ySize, zSize));
   }
 }

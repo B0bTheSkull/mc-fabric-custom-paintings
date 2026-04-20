@@ -16,7 +16,6 @@
     "PaintingEntityRendererMixin",
     "PaintingEntityRenderStateMixin",
     "ScreenMixin",
-    "ServerResourcePackLoaderMixin",
     "SpriteLoaderAccessor",
     "TextureAtlasSpriteAccessor"
   ],

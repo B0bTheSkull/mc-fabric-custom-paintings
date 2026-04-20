@@ -6,9 +6,9 @@ import me.roundaround.custompaintings.config.CustomPaintingsPerWorldConfig;
 import me.roundaround.custompaintings.entity.decoration.painting.PaintingData;
 import me.roundaround.roundalib.config.option.BooleanConfigOption;
 import me.roundaround.custompaintings.server.registry.ServerPaintingRegistry;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -25,12 +25,12 @@ import java.util.HashSet;
 @Mixin(RecipeManager.class)
 public abstract class ServerRecipeManagerMixin {
   @WrapOperation(
-      method = "prepare", at = @At( // TODO: verify full method descriptor for 26.1.2 PreparedRecipes equivalent
+      method = "prepare", at = @At(
       value = "INVOKE",
-      target = "Lnet/minecraft/world/item/crafting/RecipeMap;create(Ljava/lang/Iterable;)Lnet/minecraft/world/item/crafting/RecipeMap;" // TODO: verify - PreparedRecipes may be RecipeMap or similar
+      target = "Lnet/minecraft/world/item/crafting/RecipeMap;create(Ljava/lang/Iterable;)Lnet/minecraft/world/item/crafting/RecipeMap;"
   )
   )
-  private RecipeMap appendPreparedRecipes(Iterable<RecipeHolder<?>> recipes, Operation<RecipeMap> original) { // TODO: verify RecipeEntry->RecipeHolder, PreparedRecipes->RecipeMap
+  private RecipeMap appendPreparedRecipes(Iterable<RecipeHolder<?>> recipes, Operation<RecipeMap> original) {
     BooleanConfigOption config = CustomPaintingsPerWorldConfig.getInstance().pickPaintingWithStoneCutter;
     if (config == null || !config.getValue()) {
       return original.call(recipes);
@@ -38,7 +38,7 @@ public abstract class ServerRecipeManagerMixin {
 
     Ingredient ingredient = Ingredient.of(Items.PAINTING);
 
-    ArrayList<RecipeHolder<?>> expanded = new ArrayList<>(); // TODO: verify RecipeHolder vs RecipeEntry
+    ArrayList<RecipeHolder<?>> expanded = new ArrayList<>();
     recipes.forEach(expanded::add);
 
     HashSet<Identifier> added = new HashSet<>();
@@ -49,21 +49,18 @@ public abstract class ServerRecipeManagerMixin {
           return;
         }
 
-        ItemStack stack = new ItemStack(Items.PAINTING);
-
         CompoundTag nbt = new CompoundTag();
         nbt.putString(PaintingData.PACK_NBT_KEY, pack.name());
         nbt.putString(PaintingData.PAINTING_NBT_KEY, id.toString());
 
-        stack.update(
-            DataComponents.CUSTOM_DATA, CustomData.EMPTY, (existing) -> {
-              return CustomData.of(existing.copyTag().merge(nbt));
-            }
-        );
+        DataComponentPatch patch = DataComponentPatch.builder()
+            .set(DataComponents.CUSTOM_DATA, CustomData.of(nbt))
+            .build();
+        ItemStackTemplate template = new ItemStackTemplate(Items.PAINTING, patch);
 
         expanded.add(new RecipeHolder<>(
             ResourceKey.create(Registries.RECIPE, id),
-            new StonecutterRecipe(new Recipe.CommonInfo(true), ingredient, ItemStackTemplate.fromNonEmptyStack(stack))
+            new StonecutterRecipe(new Recipe.CommonInfo(true), ingredient, template)
         ));
         added.add(id);
       });
