@@ -48,13 +48,13 @@ public abstract class ScreenMixin {
     CustomPaintingsPerWorldConfig.getInstance().silenceConvertPrompt.setValue(true);
     CustomPaintingsPerWorldConfig.getInstance().writeToStore();
 
-    if (client.screen instanceof ChatScreen) {
-      client.setScreen(null);
+    if (client.gui.screen() instanceof ChatScreen) {
+      client.setScreenAndShow(null);
     }
   }
 
   @Unique
   private static void openConvertScreen(Minecraft client) {
-    client.setScreen(new LegacyConvertScreen(client, null));
+    client.setScreenAndShow(new LegacyConvertScreen(client, null));
   }
 }

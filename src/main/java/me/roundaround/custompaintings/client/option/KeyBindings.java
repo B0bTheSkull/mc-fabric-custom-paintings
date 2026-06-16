@@ -26,17 +26,17 @@ public class KeyBindings {
 
     MinecraftClientEvents.HANDLE_INPUT.register((client) -> {
       while (openMenu.consumeClick()) {
-        client.setScreen(new MainMenuScreen(client.screen));
+        client.setScreenAndShow(new MainMenuScreen(client.gui.screen()));
       }
     });
 
     ScreenInputEvent.EVENT.register((screen, input) -> {
       Minecraft client = Minecraft.getInstance();
-      if (client.screen != null && !(client.screen instanceof TitleScreen)) {
+      if (client.gui.screen() != null && !(client.gui.screen() instanceof TitleScreen)) {
         return false;
       }
       if (openMenu.matches(input)) {
-        client.setScreen(new MainMenuScreen(client.screen));
+        client.setScreenAndShow(new MainMenuScreen(client.gui.screen()));
         return true;
       }
       return false;

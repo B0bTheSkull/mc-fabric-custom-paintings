@@ -81,7 +81,7 @@ public class CacheScreen extends Screen {
   @Override
   public void onClose() {
     assert this.minecraft != null;
-    this.minecraft.setScreen(this.parent);
+    this.minecraft.setScreenAndShow(this.parent);
   }
 
   private void clearCache(StatsList list) {
@@ -109,7 +109,7 @@ public class CacheScreen extends Screen {
 
   private void navigateConfig() {
     assert this.minecraft != null;
-    this.minecraft.setScreen(new ConfigScreen(
+    this.minecraft.setScreenAndShow(new ConfigScreen(
         this,
         "custompaintings",
         CustomPaintingsConfig.getInstance(),

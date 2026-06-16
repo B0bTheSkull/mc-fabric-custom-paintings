@@ -117,7 +117,7 @@ public final class ClientNetworking {
       PaintingEditState state = new PaintingEditState(
           context.client(), payload.paintingId(), payload.pos(), payload.facing());
 
-      context.client().setScreen(new PackSelectScreen(state));
+      context.client().setScreenAndShow(new PackSelectScreen(state));
     });
   }
 
@@ -141,7 +141,7 @@ public final class ClientNetworking {
   ) {
     context.client().execute(() -> {
       ClientPaintingRegistry.getInstance().markMigrationFinished(payload.id(), payload.succeeded());
-      Screen currentScreen = context.client().screen;
+      Screen currentScreen = context.client().gui.screen();
       if (!(currentScreen instanceof MigrationsScreen screen)) {
         return;
       }
@@ -154,9 +154,9 @@ public final class ClientNetworking {
   ) {
     context.client().execute(() -> {
       Minecraft client = context.client();
-      Screen screen = client.screen;
+      Screen screen = client.gui.screen();
       if (screen == null || screen instanceof ChatScreen) {
-        client.setScreen(new MainMenuScreen(null));
+        client.setScreenAndShow(new MainMenuScreen(null));
       }
 
     });

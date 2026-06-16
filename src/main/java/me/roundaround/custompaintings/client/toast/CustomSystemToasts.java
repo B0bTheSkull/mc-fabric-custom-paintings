@@ -12,7 +12,7 @@ public class CustomSystemToasts {
 
   public static void addPackCopyFailure(Minecraft client, String directory) {
     SystemToast.add(
-        client.getToastManager(), PACK_DROP_FAILURE,
+        client.gui.toastManager(), PACK_DROP_FAILURE,
         Component.translatable("custompaintings.toasts.copy.failure.title"),
         Component.literal(directory)
     );
@@ -20,7 +20,7 @@ public class CustomSystemToasts {
 
   public static void addPackLoadSkipped(Minecraft client) {
     SystemToast.add(
-        client.getToastManager(), PACK_LOAD_SKIPPED,
+        client.gui.toastManager(), PACK_LOAD_SKIPPED,
         Component.translatable("custompaintings.toasts.load.skipped.title"),
         Component.translatable("custompaintings.toasts.load.skipped.body")
     );
@@ -28,7 +28,7 @@ public class CustomSystemToasts {
 
   public static void addPackLoadFailure(Minecraft client) {
     SystemToast.add(
-        client.getToastManager(), PACK_LOAD_FAILURE,
+        client.gui.toastManager(), PACK_LOAD_FAILURE,
         Component.translatable("custompaintings.toasts.load.failure.title"),
         Component.translatable("custompaintings.toasts.load.failure.body")
     );
@@ -36,7 +36,7 @@ public class CustomSystemToasts {
 
   public static void addLegacyPacksFound(Minecraft client, int count) {
     SystemToast.add(
-        client.getToastManager(), LEGACY_PACKS_FOUND,
+        client.gui.toastManager(), LEGACY_PACKS_FOUND,
         Component.translatable("custompaintings.toasts.legacy.title"),
         Component.translatable("custompaintings.toasts.legacy.body", count)
     );

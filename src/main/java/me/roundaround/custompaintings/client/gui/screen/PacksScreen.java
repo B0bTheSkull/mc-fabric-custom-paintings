@@ -176,7 +176,7 @@ public class PacksScreen extends Screen implements PacksLoadedListener {
     Path packsDirectory = PathAccessor.getInstance().getPerWorldModDir("custompaintings");
     String packList = packPaths.stream().map(Path::getFileName).map(Path::toString).collect(Collectors.joining(", "));
 
-    this.minecraft.setScreen(new ConfirmScreen(
+    this.minecraft.setScreenAndShow(new ConfirmScreen(
         (confirmed) -> {
           if (confirmed) {
             boolean allSuccessful = true;
@@ -209,7 +209,7 @@ public class PacksScreen extends Screen implements PacksLoadedListener {
             this.reloadPacks();
           }
 
-          this.minecraft.setScreen(this);
+          this.minecraft.setScreenAndShow(this);
         }, Component.translatable("custompaintings.packs.copyConfirm"), Component.literal(packList)
     ));
   }
@@ -221,7 +221,7 @@ public class PacksScreen extends Screen implements PacksLoadedListener {
     if (!this.toActivate.isEmpty() || !this.toDeactivate.isEmpty()) {
       this.reloadPacks();
     }
-    this.minecraft.setScreen(this.parent);
+    this.minecraft.setScreenAndShow(this.parent);
   }
 
   @Override

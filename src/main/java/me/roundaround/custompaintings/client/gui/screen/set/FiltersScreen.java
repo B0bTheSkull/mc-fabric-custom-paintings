@@ -46,7 +46,7 @@ public class FiltersScreen extends BaseSetPaintingScreen {
 
   @Override
   public void onClose() {
-    Objects.requireNonNull(this.minecraft).setScreen(new PaintingSelectScreen(this.state));
+    Objects.requireNonNull(this.minecraft).setScreenAndShow(new PaintingSelectScreen(this.state));
   }
 
   protected void close(Button button) {

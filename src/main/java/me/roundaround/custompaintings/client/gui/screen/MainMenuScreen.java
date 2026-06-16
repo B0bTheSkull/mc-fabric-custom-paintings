@@ -114,7 +114,7 @@ public class MainMenuScreen extends BaseScreen implements PacksLoadedListener {
   }
 
   private void navigateConfig(Button button) {
-    this.minecraft.setScreen(new ConfigScreen(
+    this.minecraft.setScreenAndShow(new ConfigScreen(
         this,
         "custompaintings",
         CustomPaintingsConfig.getInstance(),
@@ -123,13 +123,13 @@ public class MainMenuScreen extends BaseScreen implements PacksLoadedListener {
   }
 
   private void navigateCache(Button button) {
-    this.minecraft.setScreen(new CacheScreen(this));
+    this.minecraft.setScreenAndShow(new CacheScreen(this));
   }
 
   private void navigatePacks(Button button) {
     boolean inSinglePlayer = this.minecraft.hasSingleplayerServer();
     boolean hasOps = this.minecraft.player != null && this.minecraft.player.permissions().hasPermission(Permissions.COMMANDS_ADMIN);
-    this.minecraft.setScreen(new PacksScreen(this, inSinglePlayer || hasOps));
+    this.minecraft.setScreenAndShow(new PacksScreen(this, inSinglePlayer || hasOps));
   }
 
   private void navigateConvert(Button button) {
@@ -137,11 +137,11 @@ public class MainMenuScreen extends BaseScreen implements PacksLoadedListener {
       return;
     }
 
-    this.minecraft.setScreen(new LegacyConvertScreen(this.minecraft, this));
+    this.minecraft.setScreenAndShow(new LegacyConvertScreen(this.minecraft, this));
   }
 
   private void navigateMigrate(Button button) {
-    this.minecraft.setScreen(new MigrationsScreen(this));
+    this.minecraft.setScreenAndShow(new MigrationsScreen(this));
   }
 
   private void reloadPacks() {
