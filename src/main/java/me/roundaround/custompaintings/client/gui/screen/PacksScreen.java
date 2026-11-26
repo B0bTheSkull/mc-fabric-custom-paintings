@@ -36,6 +36,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
 import net.minecraft.util.Util;
+import com.mojang.blaze3d.Blaze3D;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -312,7 +313,7 @@ public class PacksScreen extends Screen implements PacksLoadedListener {
 
     Path path = PathAccessor.getInstance().getPerWorldModDir("custompaintings");
     this.ensurePacksDirExists(path);
-    Util.getPlatform().openUri(path.toUri());
+    Blaze3D.openUri(path.toUri());
   }
 
   private void ensurePacksDirExists(Path path) {

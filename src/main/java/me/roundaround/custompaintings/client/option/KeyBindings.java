@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.glfw.GLFW;
 
 public class KeyBindings {
   public static KeyMapping openMenu;
@@ -19,8 +18,8 @@ public class KeyBindings {
   public static void register() {
     openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
         "custompaintings.key.openMainMenu",
-        InputConstants.Type.KEYSYM,
-        GLFW.GLFW_KEY_U,
+        InputConstants.Type.KEYBOARD,
+        InputConstants.KEY_U,
         KeyMapping.Category.MISC
     ));
 

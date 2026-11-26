@@ -11,7 +11,7 @@ import net.minecraft.resources.Identifier;
 // TODO: verify Mojang equivalents for ResourcePack/ResourcePackProfile/InputSupplier
 // Yarn: net.minecraft.resource.ResourcePack, ResourcePackProfile, InputSupplier
 // Mojang: net.minecraft.server.packs.PackResources, net.minecraft.server.packs.repository.Pack
-import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackMetadataResources;
 import net.minecraft.server.packs.repository.Pack;
 
 import java.io.InputStream;
@@ -24,7 +24,7 @@ public class VanillaIconSprite {
       return MissingTextureAtlasSprite.create();
     }
 
-    try (PackResources resourcePack = pack.open()) {
+    try (PackMetadataResources resourcePack = pack.openMetadata()) {
       // TODO: verify openRoot equivalent - may be getRootResource or similar in Mojang 26.1.2
       var inputSupplier = resourcePack.getRootResource("pack.png");
       if (inputSupplier == null) {

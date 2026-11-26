@@ -9,6 +9,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -24,6 +25,15 @@ public record CustomId(String pack, String resource) implements Comparable<Custo
   private static final Predicate<String> IS_VALID_ID = Pattern.compile("^(?:[^\\s:'\"]+:)?[^\\s:'\"]+$")
       .asMatchPredicate();
   private static final Predicate<String> IS_VALID_SHAPE = Pattern.compile("^(?:[^:]+:)?[^:]+$").asMatchPredicate();
+
+  // Pack files may use any case ("NatalieMars1"), but Identifier is lowercase-only and throws
+  // otherwise. Normalizing here keeps every id the same everywhere: pack metadata, saved data,
+  // entities, and ids rebuilt from sprite Identifiers. Image files are still read by the raw
+  // name from the pack, so their case on disk doesn't matter.
+  public CustomId {
+    pack = pack == null ? null : pack.toLowerCase(Locale.ROOT);
+    resource = resource == null ? null : resource.toLowerCase(Locale.ROOT);
+  }
 
   @Override
   public boolean equals(Object o) {

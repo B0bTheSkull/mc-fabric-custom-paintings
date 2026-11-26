@@ -38,6 +38,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
 import net.minecraft.util.Util;
+import com.mojang.blaze3d.Blaze3D;
 
 public class LegacyConvertScreen extends Screen {
   private static final Component LABEL_CONVERT = Component.translatable("custompaintings.legacy.entry.convert");
@@ -166,7 +167,7 @@ public class LegacyConvertScreen extends Screen {
 
   private void openOutDir(Button button) {
     if (this.outDir != null) {
-      Util.getPlatform().openUri(this.outDir.toUri());
+      Blaze3D.openUri(this.outDir.toUri());
     }
   }
 
@@ -412,7 +413,7 @@ public class LegacyConvertScreen extends Screen {
               if (this.outPath == null) {
                 return;
               }
-              Util.getPlatform().openUri(this.outPath.getParent().toUri());
+              Blaze3D.openUri(this.outPath.getParent().toUri());
             })
             .build());
         if (status == Status.NONE) {
